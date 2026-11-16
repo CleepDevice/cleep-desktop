@@ -556,7 +556,9 @@ export function buildRsyncCommand(
   const remotePath = `${DEVELOPER_SYNC_REMOTE_MODULES}/${target.moduleName}/`;
   const remote = buildSshDestination(host, ssh.username, remotePath);
 
-  const rsyncArgs = ['-az', '--delete'];
+  // --no-owner/--no-group: as root SSH, plain -a would copy local uid/gid onto the
+  // device (often uid 1000 → pi), breaking git safe.directory / coreget as root.
+  const rsyncArgs = ['-az', '--no-owner', '--no-group', '--delete'];
   for (const pattern of RSYNC_EXCLUDES) {
     rsyncArgs.push('--exclude', pattern);
   }
@@ -589,7 +591,17 @@ export function buildCoreRsyncCommand(
   );
 
   // Exclude modules first so --delete never removes apps under modules/.
-  const rsyncArgs = ['-az', '--delete', '--exclude', 'modules/', '--exclude', 'modules'];
+  // --no-owner/--no-group: keep remote files as the SSH user (root:root).
+  const rsyncArgs = [
+    '-az',
+    '--no-owner',
+    '--no-group',
+    '--delete',
+    '--exclude',
+    'modules/',
+    '--exclude',
+    'modules',
+  ];
   for (const pattern of RSYNC_EXCLUDES) {
     rsyncArgs.push('--exclude', pattern);
   }

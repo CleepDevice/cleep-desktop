@@ -41,6 +41,8 @@ describe('developer-sync', () => {
     expect(cmd.args[0]).toBe('-e');
     expect(cmd.args[1]).toBe('rsync');
     expect(cmd.args).toContain('-az');
+    expect(cmd.args).toContain('--no-owner');
+    expect(cmd.args).toContain('--no-group');
     expect(cmd.args).toContain('--delete');
     expect(cmd.args).toContain('--exclude');
     expect(cmd.env.SSHPASS).toBe('secret');
@@ -84,6 +86,8 @@ describe('developer-sync', () => {
     expect(cmd.args[0]).toBe('-e');
     expect(cmd.args[1]).toBe('rsync');
     expect(cmd.args).toContain('-az');
+    expect(cmd.args).toContain('--no-owner');
+    expect(cmd.args).toContain('--no-group');
     expect(cmd.args).toContain('--delete');
     expect(cmd.env.SSHPASS).toBe('secret');
 

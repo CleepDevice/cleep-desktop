@@ -37,6 +37,7 @@
 
 ### Fixed
 
+- Developer rsync: `--no-owner --no-group` so push as root keeps `root:root` on the device (plain `-a` was copying local uid 1000 → `pi`)
 - Wifi install dialog: hide network dropdown when scan is empty; prefill SSID from current association; clearer note for Win11 Location permission / macOS scan limits
 - Wire Sentry for both Electron main and AngularJS renderer (opt-in crash reports)
 - Apply live ``parameters.auth.update``: refresh device lock icon without reconnect; defer login while the device page stays open
