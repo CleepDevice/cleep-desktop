@@ -19,6 +19,7 @@
 
 ### Changed
 
+- Pico firmwares: accept `kind` `uf2` / `micropython` (legacy `native` / `micropython-runtime` / `micropython-app` still accepted); prefer descriptor `version` over `firmware_version`
 - Devices panel: single list sorted by hostname (drop Unconfigured / Configured sections)
 - Progress-stream lib replaced by internal code (outdated since 2017)
 - Update Electron from 36 to 41

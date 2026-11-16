@@ -26,8 +26,8 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
         }
         var fw = self.selectedFirmware;
         var parts = [fw.name || fw.id];
-        if (fw.firmware_version) {
-            parts.push('v' + fw.firmware_version);
+        if (fw.version || fw.firmware_version) {
+            parts.push('v' + (fw.version || fw.firmware_version));
         }
         if (fw.app) {
             parts.push(fw.app);

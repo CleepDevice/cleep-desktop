@@ -12,11 +12,8 @@ function(closeModal, firmwareService, confirm, toast, logger) {
         if (!fw) {
             return 'chip';
         }
-        if (fw.kind === 'micropython-app') {
+        if (fw.kind === 'micropython' || fw.kind === 'micropython-app') {
             return 'language-python';
-        }
-        if (fw.kind === 'micropython-runtime') {
-            return 'chip';
         }
         return 'flash';
     };
@@ -30,8 +27,8 @@ function(closeModal, firmwareService, confirm, toast, logger) {
         if (fw.app) {
             parts.push(fw.app);
         }
-        if (fw.firmware_version) {
-            parts.push('v' + fw.firmware_version);
+        if (fw.version || fw.firmware_version) {
+            parts.push('v' + (fw.version || fw.firmware_version));
         }
         if (fw.kind) {
             parts.push(fw.kind);

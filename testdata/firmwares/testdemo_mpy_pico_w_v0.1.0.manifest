@@ -10,7 +10,7 @@
     "pico_w",
     "pico"
   ],
-  "kind": "micropython-app",
+  "kind": "micropython",
   "requires_bootsel": false,
   "description": "Synthetic MicroPython files/ package for CleepDesktop flash wizard tests.",
   "sources": {

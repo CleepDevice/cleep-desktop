@@ -40,10 +40,14 @@ export interface FirmwareDescriptor {
   hash: string;
   name: string;
   app: string;
-  firmware_version: string;
+  /** Preferred firmware version field (X.Y.Z). */
+  version?: string;
+  /** Legacy alias of ``version`` (kept for older device payloads). */
+  firmware_version?: string;
   kind: string;
   date: string;
   targets?: string[];
+  /** Optional; inferred from kind when missing (uf2 → BOOTSEL). */
   requires_bootsel?: boolean;
   description?: string | null;
   urls: {
@@ -79,7 +83,7 @@ export interface FirmwareFlashRequest {
   hash: string;
   /** BOOTSEL mount path for UF2 kinds */
   mountPath?: string;
-  /** Serial CDC path for micropython-app */
+  /** Serial CDC path for micropython */
   serialPath?: string;
   /** Unified target id from firmware-scan-targets (bootsel:… / serial:…) */
   targetId?: string;
@@ -113,7 +117,7 @@ export interface FirmwareFlashPreview {
   errors: string[];
   flashable: boolean;
   reason?: string;
-  mode: 'uf2' | 'micropython-app';
+  mode: 'uf2' | 'micropython';
 }
 
 function splitMismatchNotes(targets: string[] | undefined, device?: PicoBootselDevice): {
@@ -130,9 +134,16 @@ function splitMismatchNotes(targets: string[] | undefined, device?: PicoBootselD
   };
 }
 
-const UF2_KINDS = new Set(['native', 'micropython-runtime']);
+/** UF2 / BOOTSEL flash kinds (``uf2`` is current; ``native`` / runtime are legacy). */
+const UF2_KINDS = new Set(['uf2', 'native', 'micropython-runtime']);
+/** MicroPython serial-push kinds (``micropython`` is current; ``-app`` is legacy). */
+const MICROPYTHON_KINDS = new Set(['micropython', 'micropython-app']);
 const PAYLOAD_UF2 = 'payload.uf2';
 const FILES_DIR = 'files';
+
+function isMicroPythonKind(kind: string): boolean {
+  return MICROPYTHON_KINDS.has(kind);
+}
 
 function normalizeHash(hash: string): string {
   const value = String(hash || '').trim().toLowerCase();
@@ -589,7 +600,7 @@ export class AppFirmware {
 
     const resolved = await this.resolveFlashPaths(request);
 
-    if (firmware.kind === 'micropython-app') {
+    if (isMicroPythonKind(firmware.kind)) {
       if (resolved.serialPath) {
         const ports = await listMicroPythonPorts();
         const serialPort = ports.find((item) => item.path === resolved.serialPath);
@@ -601,7 +612,7 @@ export class AppFirmware {
             errors: [],
             flashable: false,
             reason: serialPort.accessError || `Permission denied opening ${resolved.serialPath}`,
-            mode: 'micropython-app',
+            mode: 'micropython',
           };
         }
         return {
@@ -610,7 +621,7 @@ export class AppFirmware {
           warnings: [],
           errors: [],
           flashable: true,
-          mode: 'micropython-app',
+          mode: 'micropython',
         };
       }
       if (resolved.mountPath) {
@@ -623,7 +634,7 @@ export class AppFirmware {
           warnings: mismatch.warnings,
           errors: mismatch.errors,
           flashable: true,
-          mode: 'micropython-app',
+          mode: 'micropython',
         };
       }
       // Storage mode / no serial yet — autoPrepare will guide BOOTSEL
@@ -632,7 +643,7 @@ export class AppFirmware {
         warnings: [],
         errors: [],
         flashable: true,
-        mode: 'micropython-app',
+        mode: 'micropython',
       };
     }
 
@@ -697,7 +708,7 @@ export class AppFirmware {
         targets: firmware.targets,
       });
       await this.assertCachedFirmwareIntegrity(firmware);
-      if (firmware.kind === 'micropython-app') {
+      if (isMicroPythonKind(firmware.kind)) {
         await this.flashMicroPythonAppSmart(firmware, request);
       } else if (UF2_KINDS.has(firmware.kind)) {
         await this.flashUf2Smart(firmware, request);

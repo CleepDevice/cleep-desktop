@@ -10,7 +10,7 @@
     "pico_w",
     "pico"
   ],
-  "kind": "micropython-app",
+  "kind": "micropython",
   "requires_bootsel": false,
   "description": "MicroPython hello for Waveshare Pico-OLED-1.3: Cleep logo left + Hello/Cleep text.",
   "sources": {

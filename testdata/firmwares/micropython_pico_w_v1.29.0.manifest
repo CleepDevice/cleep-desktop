@@ -11,7 +11,7 @@
   ],
   "kind": "micropython-runtime",
   "requires_bootsel": true,
-  "description": "Official MicroPython v1.29.0 runtime for Raspberry Pi Pico W. Flash via BOOTSEL before pushing micropython-app packages.",
+  "description": "Official MicroPython v1.29.0 runtime for Raspberry Pi Pico W. Flash via BOOTSEL before pushing micropython packages.",
   "sources": {
     "language": "python",
     "entry": "payload.uf2"
