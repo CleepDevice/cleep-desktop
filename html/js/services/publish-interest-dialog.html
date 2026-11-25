@@ -1,0 +1,33 @@
+<md-dialog class="publish-interest-dialog" flex="45" aria-label="Share your interest on Discord">
+    <md-dialog-content class="publish-interest-content">
+        <div class="publish-interest-hero" layout="column" layout-align="center center">
+            <div class="publish-interest-badge" layout="row" layout-align="center center" aria-hidden="true">
+                <md-icon md-svg-icon="web"></md-icon>
+            </div>
+            <h2 class="publish-interest-title">No public website yet</h2>
+            <p class="publish-interest-lead">
+                Cleep is still growing. We need moral and financial support so we can
+                afford the costs of a public website and market — your backing makes
+                that investment possible.
+            </p>
+        </div>
+
+        <p class="publish-interest-body">
+            You can still show your interest as a developer for publishing
+            <span class="publish-interest-app">{{ ctl.moduleName }}</span>
+            by joining us on Discord — or help financially via GitHub Sponsors.
+        </p>
+    </md-dialog-content>
+
+    <md-dialog-actions class="publish-interest-actions" layout="row" layout-align="end center">
+        <md-button ng-click="ctl.close()">Not now</md-button>
+        <md-button class="md-raised publish-interest-sponsors-btn" ng-click="ctl.openSponsors()">
+            <md-icon md-svg-icon="heart"></md-icon>
+            Sponsor
+        </md-button>
+        <md-button class="md-raised md-primary publish-interest-discord-btn" ng-click="ctl.openDiscord()">
+            <md-icon md-svg-icon="discord"></md-icon>
+            Join Discord
+        </md-button>
+    </md-dialog-actions>
+</md-dialog>

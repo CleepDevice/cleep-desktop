@@ -8,7 +8,8 @@ angular
     'electronService',
     'toastService',
     'modalService',
-    function($scope, $rootScope, $timeout, developerSyncLogService, electron, toast, modalService) {
+    'confirmService',
+    function($scope, $rootScope, $timeout, developerSyncLogService, electron, toast, modalService, confirm) {
     var self = this;
     var DEVICE_LOG_POLL_MS = 3000;
     var deviceLogTimer = null;
@@ -17,6 +18,8 @@ angular
 
     self.syncLog = developerSyncLogService;
     self.syncTargets = [];
+    /** Folder names from Preferences (cleep.developerapps), may lack a local copy yet. */
+    self.selectedFolderNames = [];
     self.coreSyncAvailable = false;
     self.deviceHostname = '';
     self.deviceIp = '';
@@ -41,20 +44,34 @@ angular
         selectedText: '',
     };
 
-    self.refreshSyncTargets = function() {
-        if (!electron.developer || !electron.developer.getStatus || !electron.developer.listApps) {
+    /**
+     * Rebuild upload targets from a status snapshot + fresh local app scan.
+     * Prefer passing status from onStatusChanged / pull result — avoid getStatus()
+     * inside a status listener (getStatus used to re-emit and freeze the UI).
+     */
+    self.refreshSyncTargets = function(statusHint) {
+        if (!electron.developer || !electron.developer.listApps) {
             self.syncTargets = [];
+            self.selectedFolderNames = [];
             self.coreSyncAvailable = false;
             self.deviceHostname = '';
             self.deviceIp = '';
             return Promise.resolve();
         }
-        return Promise.all([electron.developer.getStatus(), electron.developer.listApps()])
+        var statusPromise = statusHint
+            ? Promise.resolve(statusHint)
+            : (electron.developer.getStatus
+                ? electron.developer.getStatus()
+                : Promise.resolve({}));
+        return Promise.all([statusPromise, electron.developer.listApps()])
             .then(function(results) {
                 var status = results[0] || {};
                 var entries = results[1] || [];
                 var selected = {};
-                (status.selectedApps || []).forEach(function(folderName) {
+                self.selectedFolderNames = Array.isArray(status.selectedApps)
+                    ? status.selectedApps.slice()
+                    : [];
+                self.selectedFolderNames.forEach(function(folderName) {
                     selected[folderName] = true;
                 });
                 self.syncTargets = entries.filter(function(entry) {
@@ -66,9 +83,13 @@ angular
             })
             .catch(function() {
                 self.syncTargets = [];
+                self.selectedFolderNames = [];
                 self.coreSyncAvailable = false;
                 self.deviceHostname = '';
                 self.deviceIp = '';
+            })
+            .finally(function() {
+                $scope.$applyAsync();
             });
     };
 
@@ -152,42 +173,109 @@ angular
             });
     };
 
+    /**
+     * True when this remote module is already checked in Preferences (developer sync).
+     * Matches by local folder convention (cleepapp-<module> / bare name) or syncTargets.
+     */
+    self.isRemoteModuleSelected = function(moduleName) {
+        var name = String(moduleName || '');
+        if (!name) {
+            return false;
+        }
+        if ((self.syncTargets || []).some(function(entry) {
+            return entry && entry.moduleName === name;
+        })) {
+            return true;
+        }
+        var folders = self.selectedFolderNames || [];
+        return folders.indexOf('cleepapp-' + name) !== -1
+            || folders.indexOf(name) !== -1;
+    };
+
     self.pullNow = function(moduleName) {
         if (self.syncBusy || !electron.developer || !electron.developer.pullNow) {
             return;
         }
-        self.syncBusy = true;
-        var request;
+
+        var runPull = function(request) {
+            self.syncBusy = true;
+            electron.developer.pullNow(request)
+                .then(function(status) {
+                    if (status && status.syncStatus === 'failed') {
+                        toast.warning(status.syncError || 'Download failed');
+                        return;
+                    }
+                    if (moduleName === self.CORE_SYNC_TOKEN) {
+                        toast.success('cleep downloaded');
+                    } else if (moduleName) {
+                        toast.success(moduleName + ' downloaded');
+                    } else {
+                        toast.success('Sources downloaded');
+                    }
+                    return self.refreshSyncTargets(status);
+                })
+                .catch(function(error) {
+                    toast.warning((error && error.message) || 'Download failed');
+                })
+                .finally(function() {
+                    self.syncBusy = false;
+                });
+        };
+
         if (moduleName === self.CORE_SYNC_TOKEN) {
-            request = { includeCore: true };
-        } else if (moduleName) {
-            request = { moduleNames: [moduleName] };
-        } else {
-            request = {
-                moduleNames: self.remoteApps.slice(),
-                includeCore: self.coreSyncAvailable,
-            };
+            runPull({ includeCore: true });
+            return;
         }
-        electron.developer.pullNow(request)
-            .then(function(status) {
-                if (status && status.syncStatus === 'failed') {
-                    toast.warning(status.syncError || 'Download failed');
-                    return;
+
+        if (moduleName) {
+            if (self.isRemoteModuleSelected(moduleName)) {
+                // Already tracked: force Pi → local only.
+                runPull({ moduleNames: [moduleName], selectForSync: false });
+                return;
+            }
+            confirm.open(
+                'Synchronize application?',
+                'Download <b>' + moduleName + '</b> and add it to developer sync?<br>'
+                    + 'Choose <b>No</b> to download only (you can enable sync later in Preferences).',
+                'Yes',
+                'No'
+            ).then(
+                function() {
+                    runPull({ moduleNames: [moduleName], selectForSync: true });
+                },
+                function() {
+                    runPull({ moduleNames: [moduleName], selectForSync: false });
                 }
-                if (moduleName === self.CORE_SYNC_TOKEN) {
-                    toast.success('cleep downloaded');
-                } else if (moduleName) {
-                    toast.success(moduleName + ' downloaded');
-                } else {
-                    toast.success('Sources downloaded');
-                }
-            })
-            .catch(function(error) {
-                toast.warning((error && error.message) || 'Download failed');
-            })
-            .finally(function() {
-                self.syncBusy = false;
-            });
+            );
+            return;
+        }
+
+        var remoteModules = (self.remoteApps || []).slice();
+        var unselected = remoteModules.filter(function(name) {
+            return !self.isRemoteModuleSelected(name);
+        });
+        var bulkRequest = {
+            moduleNames: remoteModules,
+            includeCore: self.coreSyncAvailable,
+        };
+        if (!unselected.length) {
+            runPull(Object.assign({}, bulkRequest, { selectForSync: false }));
+            return;
+        }
+        confirm.open(
+            'Synchronize applications?',
+            'Add downloaded applications that are not synced yet to developer sync?<br>'
+                + 'Choose <b>No</b> to download only.',
+            'Yes',
+            'No'
+        ).then(
+            function() {
+                runPull(Object.assign({}, bulkRequest, { selectForSync: true }));
+            },
+            function() {
+                runPull(Object.assign({}, bulkRequest, { selectForSync: false }));
+            }
+        );
     };
 
     function getDeviceLogEl() {
@@ -411,14 +499,20 @@ angular
             // Angular calls listeners with a Scope event, and contextBridge
             // throws "An object could not be cloned" when that event crosses.
             unsubStatus = electron.developer.onStatusChanged(function(_event, status) {
-                self.deviceHostname = (status && status.deviceHostname) || '';
-                self.deviceIp = (status && status.deviceIp) || '';
-                self.coreSyncAvailable = Boolean(status && status.coreOk);
+                // Use the event payload — do not call getStatus() here (feedback loop).
+                self.refreshSyncTargets(status || {});
             });
         }
+        // Preferences saves selection via setAll; refresh even if status event is missed.
+        var unsubSettings = $scope.$on('cleep-settings-saved', function() {
+            self.refreshSyncTargets();
+        });
         $scope.$on('$destroy', function() {
             if (typeof unsubStatus === 'function') {
                 unsubStatus();
+            }
+            if (typeof unsubSettings === 'function') {
+                unsubSettings();
             }
             if (deviceLogTimer) {
                 $timeout.cancel(deviceLogTimer);

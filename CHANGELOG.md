@@ -2,9 +2,15 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Discord interest dialog (no public market): dedicated layout with hero, app name chip, Join Discord / GitHub Sponsors CTAs
+- Help menu: add « Sponsor Cleep » (opens https://github.com/sponsors/CleepDevice)
+
 ### Added
 
 - Add way to install Cleep dependencies
+- Listen for `developer.publish.request`: market confirm when `cleep.apiurl` is set, otherwise Discord interest dialog
 - Pico MicroPython-app flash (USB serial push of ``files/`` via raw REPL)
 - Pico flash wizard (BOOTSEL detect → mismatch warnings → UF2 write for ``native`` / ``micropython-runtime``)
 - Pico firmware cache: blocking download dialog on ``update.module.firmware``, Flash Pico toolbar/page (list/delete; flash wizard next)
@@ -17,8 +23,22 @@
 - Implements hot-reload for developments
 - Add way to choose network interface in case of exotic network
 
+### Fixed
+
+- Call `firmwareService.init()` on startup so Desktop listens for `update.module.firmware` (download / Flash Pico)
+- Firmware download over device HTTPS accepts Cleep self-signed certs (Node axios; Chromium already allowed them)
+- Block Flash Pico when MCU family mismatches (RP2040 vs RP2350); Wi-Fi variant stays a warning (BOOTSEL cannot verify W)
+- Developer sync: exclude `.build` / `.dist` so push `--delete` no longer wipes Pico firmware cmake cache and UF2 on the Pi
+- Flash Pico: when the page is already open, apply `selectedHash` from `update.module.firmware` (no longer keep a stale prior selection)
+- MicroPython flash: bounded serial probe (no hang on native UF2 CDC); if MicroPython is missing, guide BOOTSEL to install the runtime; Cancel button aborts flash waits
+- Flash Pico: “already running” cancels the stuck flash and tells the user to Flash again (with BOOTSEL hint)
+- Flash Pico: expose `cancelFlash` on the renderer electron service (fixes Cancel / quit-block after a stuck flash)
+- MicroPython push: soft-reboot with Ctrl-B/Ctrl-D after file install so ``main.py`` actually starts
+
+
 ### Changed
 
+- `update.module.firmware` with hashes already cached opens Flash Pico (instead of silent skip) — needed for Developer Flash re-offers
 - Pico firmwares: accept `kind` `uf2` / `micropython` (legacy `native` / `micropython-runtime` / `micropython-app` still accepted); prefer descriptor `version` over `firmware_version`
 - Devices panel: single list sorted by hostname (drop Unconfigured / Configured sections)
 - Progress-stream lib replaced by internal code (outdated since 2017)
@@ -37,6 +57,11 @@
 
 ### Fixed
 
+- Developer download: select pulled apps + refresh watcher/UI immediately (no Desktop restart needed for sync)
+- Developer UI: stop status↔getStatus feedback loop that froze Desktop after download refresh hooks
+- Developer Sync: refresh local app list when Preferences selection is saved (no leave/return needed)
+- Developer download: ask Yes/No to enable sync for new apps; skip prompt when already selected (force Pi→local only)
+- Developer download: create local apps as `cleepapp-<module>` (e.g. Pi `christmas` → Desktop `cleepapp-christmas`); reuse an existing valid or legacy bare folder when present
 - Developer rsync: `--no-owner --no-group` so push as root keeps `root:root` on the device (plain `-a` was copying local uid 1000 → `pi`)
 - Wifi install dialog: hide network dropdown when scan is empty; prefill SSID from current association; clearer note for Win11 Location permission / macOS scan limits
 - Wire Sentry for both Electron main and AngularJS renderer (opt-in crash reports)

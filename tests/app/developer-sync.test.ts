@@ -45,6 +45,9 @@ describe('developer-sync', () => {
     expect(cmd.args).toContain('--no-group');
     expect(cmd.args).toContain('--delete');
     expect(cmd.args).toContain('--exclude');
+    // Preserve device-side Pico firmware caches across push --delete.
+    expect(cmd.args).toContain('.build');
+    expect(cmd.args).toContain('.dist');
     expect(cmd.env.SSHPASS).toBe('secret');
 
     const eIdx = cmd.args.indexOf('-e', 2);

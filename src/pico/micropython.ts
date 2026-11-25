@@ -144,6 +144,22 @@ export function listFilesRecursive(filesDir: string): string[] {
   return results.sort();
 }
 
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 class MicroPythonSession {
   private port: SerialPort;
   private buffer = Buffer.alloc(0);
@@ -156,16 +172,28 @@ class MicroPythonSession {
     });
   }
 
-  async open(): Promise<void> {
+  async open(timeoutMs = 3000): Promise<void> {
     const access = await checkSerialPortAccess(this.port.path);
     if (!access.ok) {
       throw new Error(access.error || `Unable to open ${this.port.path}`);
     }
     try {
-      await new Promise<void>((resolve, reject) => {
-        this.port.open((error) => (error ? reject(error) : resolve()));
-      });
+      await withTimeout(
+        new Promise<void>((resolve, reject) => {
+          this.port.open((error) => (error ? reject(error) : resolve()));
+        }),
+        timeoutMs,
+        `Serial open timeout (${this.port.path})`,
+      );
     } catch (error) {
+      try {
+        this.port.destroy();
+      } catch {
+        /* ignore */
+      }
+      if (error instanceof Error && /timeout/i.test(error.message)) {
+        throw error;
+      }
       throw new Error(describeSerialAccessError(this.port.path, error));
     }
     this.port.on('data', (chunk: Buffer) => {
@@ -175,29 +203,47 @@ class MicroPythonSession {
 
   async close(): Promise<void> {
     try {
-      await this.writeRaw(Buffer.from([0x02])); // Ctrl-B exit raw
+      if (this.port.isOpen) {
+        await withTimeout(this.writeRaw(Buffer.from([0x02])), 500, 'Serial close write timeout');
+      }
     } catch {
       /* ignore */
     }
-    await new Promise<void>((resolve) => {
-      if (!this.port.isOpen) {
-        resolve();
-        return;
+    try {
+      await withTimeout(
+        new Promise<void>((resolve) => {
+          if (!this.port.isOpen) {
+            resolve();
+            return;
+          }
+          this.port.close(() => resolve());
+        }),
+        2000,
+        'Serial close timeout',
+      );
+    } catch {
+      try {
+        this.port.destroy();
+      } catch {
+        /* ignore */
       }
-      this.port.close(() => resolve());
-    });
+    }
   }
 
   private writeRaw(data: Buffer | string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.port.write(data, (error) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        this.port.drain((drainError) => (drainError ? reject(drainError) : resolve()));
-      });
-    });
+    return withTimeout(
+      new Promise<void>((resolve, reject) => {
+        this.port.write(data, (error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          this.port.drain((drainError) => (drainError ? reject(drainError) : resolve()));
+        });
+      }),
+      3000,
+      'Serial write timeout',
+    );
   }
 
   private consumeUntil(predicate: (text: string) => boolean, timeoutMs: number): Promise<string> {
@@ -227,6 +273,16 @@ class MicroPythonSession {
     this.buffer = Buffer.alloc(0);
     await this.writeRaw(Buffer.from([0x01])); // Ctrl-A raw REPL
     await this.consumeUntil((text) => text.includes('raw REPL') || text.endsWith('>'), 3000);
+  }
+
+  /**
+   * Exit raw REPL and soft-reboot so ``boot.py`` / ``main.py`` run.
+   * Prefer this over ``machine.soft_reset()`` inside ``exec`` (link often drops first).
+   */
+  async softReboot(): Promise<void> {
+    await this.writeRaw(Buffer.from([0x02])); // Ctrl-B friendly REPL
+    await delay(150);
+    await this.writeRaw(Buffer.from([0x04])); // Ctrl-D soft reboot
   }
 
   async exec(code: string): Promise<string> {
@@ -297,17 +353,25 @@ function delay(ms: number): Promise<void> {
 
 /**
  * Probe whether a serial port speaks MicroPython raw REPL.
+ *
+ * Bounded overall: a native UF2 CDC port must not hang Desktop forever.
  */
-export async function probeMicroPython(portPath: string): Promise<boolean> {
+export async function probeMicroPython(portPath: string, overallTimeoutMs = 8000): Promise<boolean> {
   const access = await checkSerialPortAccess(portPath);
   if (!access.ok) {
     return false;
   }
   const session = new MicroPythonSession(portPath);
   try {
-    await session.open();
-    await session.enterRawRepl();
-    await session.exec('print(1)\n');
+    await withTimeout(
+      (async () => {
+        await session.open(3000);
+        await session.enterRawRepl();
+        await session.exec('print(1)\n');
+      })(),
+      overallTimeoutMs,
+      'MicroPython probe timeout',
+    );
     return true;
   } catch (error) {
     appLogger.debug('MicroPython probe failed', { portPath, error });
@@ -376,13 +440,13 @@ export async function pushFilesToMicroPython(
       appLogger.info('Pushing MicroPython file', { relative, bytes: data.length });
       await session.writeFile(relative, data);
     }
-    // Soft reset so main.py runs if present
+    // Leave raw REPL then soft-reboot so boot.py / main.py actually run.
+    // machine.soft_reset() via exec often drops the link before the reset sticks;
+    // Ctrl-B + Ctrl-D is the reliable MicroPython sequence.
     try {
-      await session.exec(
-        'try:\n import machine\n machine.soft_reset()\nexcept Exception:\n pass\n',
-      );
+      await session.softReboot();
     } catch {
-      /* soft reset may drop the link — OK */
+      /* reboot may drop the link — OK */
     }
     onProgress?.({ percent: 100, terminated: true });
   } catch (error) {

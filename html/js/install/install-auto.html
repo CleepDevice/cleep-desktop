@@ -16,23 +16,29 @@
         <div class="app-page-panel">
             <config-section cl-title="Preparation" cl-icon="wrench"></config-section>
 
-            <config-button
+            <config-picker
                 cl-title="{{ !ctl.installService.settings.isoraspios ? 'Select CleepOs version you want to install on your SD card' : 'Select distribution you want to install on your SD card' }}"
-                cl-subtitle="{{ ctl.installService.installConfig.iso ? ctl.installService.installConfig.iso.filename : 'No version selected' }}"
+                cl-icon="disc"
+                cl-value="ctl.isoLabel()"
+                cl-placeholder="No version selected"
                 cl-btn-icon="feature-search-outline"
-                cl-btn-style="md-raised md-primary"
+                cl-btn-style="primary"
+                cl-btn-tooltip="Choose image"
                 cl-disabled="ctl.installService.installing"
                 cl-click="ctl.openIsoDialog()"
-            ></config-button>
+            ></config-picker>
 
-            <config-button
+            <config-picker
                 cl-title="Plug your SD card or your USB card reader on your computer and select it from drives list"
-                cl-subtitle="{{ ctl.installService.installConfig.drive ? ctl.installService.installConfig.drive.description : 'No drive selected' }}"
+                cl-icon="sd"
+                cl-value="ctl.driveLabel()"
+                cl-placeholder="No drive selected"
                 cl-btn-icon="feature-search-outline"
-                cl-btn-style="md-raised md-primary"
+                cl-btn-style="primary"
+                cl-btn-tooltip="Choose drive"
                 cl-disabled="ctl.installService.installing"
                 cl-click="ctl.openDriveDialog()"
-            ></config-button>
+            ></config-picker>
 
             <config-select
                 ng-if="ctl.installService.installConfig.iso.category==='cleepos'"
@@ -43,15 +49,18 @@
                 cl-change="ctl.onNetworkTypeChange()"
             ></config-select>
 
-            <config-button
+            <config-picker
                 ng-if="(ctl.installService.installConfig.network===1 || ctl.installService.installConfig.network===2) && ctl.installService.installConfig.iso.category=='cleepos'"
                 cl-title="Wifi configuration"
-                cl-subtitle="{{ ctl.installService.installConfig.wifi ? ctl.installService.installConfig.wifi.network : 'Wifi not configured' }}"
+                cl-icon="wifi"
+                cl-value="ctl.wifiLabel()"
+                cl-placeholder="Wifi not configured"
                 cl-btn-icon="feature-search-outline"
-                cl-btn-style="md-raised md-primary"
+                cl-btn-style="primary"
+                cl-btn-tooltip="Configure Wi-Fi"
                 cl-disabled="ctl.installService.installing"
                 cl-click="ctl.openWifiDialog()"
-            ></config-button>
+            ></config-picker>
 
             <config-button
                 cl-title="Click on button to install Cleep and follow install process below"

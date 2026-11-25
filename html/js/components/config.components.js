@@ -457,6 +457,131 @@ angular.module('Cleep').component('configComment', {
     },
 });
 
+/**
+ * Picker row: left description + right value text and action button.
+ *
+ * cl-click must return a string (or a Promise of string). That value fills the
+ * text next to the button. Cancel / reject / non-string leaves the text unchanged.
+ * Optional cl-value keeps the text in sync when the parent updates selection
+ * outside the button (e.g. auto-select).
+ *
+ * cl-btn-style: primary | accent | none (or raw Material classes).
+ */
+angular.module('Cleep').component('configPicker', {
+    template: `
+        <div layout="column" layout-align="start stretch" layout-gt-xs="row" layout-align-gt-xs="start center" id="{{ $ctrl.clId }}" class="config-item">
+            <config-item-desc
+                flex layout="row" layout-align="start-center"
+                cl-icon="$ctrl.clIcon" cl-icon-style="$ctrl.clIconStyle"
+                cl-title="$ctrl.clTitle" cl-subtitle="$ctrl.clSubtitle">
+            </config-item-desc>
+            <div flex="none" layout="row" layout-align="end center" class="config-picker-controls">
+                <span
+                    class="config-picker-value"
+                    ng-class="{ 'config-picker-value-empty': !$ctrl.hasValue }"
+                    title="{{ $ctrl.displayText }}"
+                >{{ $ctrl.displayText }}</span>
+                <md-button
+                    ng-click="$ctrl.onClick($event)"
+                    class="{{ $ctrl.buttonStyle }}"
+                    ng-disabled="$ctrl.clDisabled"
+                >
+                    <md-tooltip ng-if="$ctrl.clBtnTooltip">{{ $ctrl.clBtnTooltip }}</md-tooltip>
+                    <cl-icon ng-if="$ctrl.btnIcon" cl-icon="{{ $ctrl.btnIcon }}"></cl-icon>
+                </md-button>
+            </div>
+        </div>
+    `,
+    bindings: {
+        clId: '@',
+        clTitle: '@',
+        clSubtitle: '@',
+        clIcon: '@',
+        clIconStyle: '@',
+        clValue: '<?',
+        clPlaceholder: '@?',
+        clBtnIcon: '@?',
+        clBtnStyle: '@?',
+        clBtnTooltip: '@?',
+        clDisabled: '<?',
+        clMeta: '<?',
+        clClick: '&',
+    },
+    controller: ['$q', function ($q) {
+        const ctrl = this;
+        const STYLE_MAP = {
+            primary: 'md-primary md-raised cl-button-sm',
+            accent: 'md-accent md-raised cl-button-sm',
+            none: 'md-raised cl-button-sm',
+        };
+
+        ctrl.displayText = '';
+        ctrl.hasValue = false;
+        ctrl.buttonStyle = STYLE_MAP.primary;
+        ctrl.btnIcon = 'feature-search-outline';
+        ctrl._pickedText = null;
+
+        ctrl.$onInit = function () {
+            ctrl.syncStyle();
+            ctrl.refreshDisplay();
+        };
+
+        ctrl.$onChanges = function (changes) {
+            if (changes.clBtnStyle || changes.clBtnIcon) {
+                ctrl.syncStyle();
+            }
+            if (changes.clValue || changes.clPlaceholder) {
+                ctrl.refreshDisplay();
+            }
+        };
+
+        ctrl.syncStyle = function () {
+            const raw = (ctrl.clBtnStyle || 'primary').toString().trim();
+            const key = raw.toLowerCase();
+            if (STYLE_MAP[key]) {
+                ctrl.buttonStyle = STYLE_MAP[key];
+            } else {
+                ctrl.buttonStyle = raw.indexOf('cl-button-sm') >= 0
+                    ? raw
+                    : (raw + ' cl-button-sm');
+            }
+            ctrl.btnIcon = ctrl.clBtnIcon || 'feature-search-outline';
+        };
+
+        ctrl.refreshDisplay = function () {
+            if (ctrl.clValue != null && String(ctrl.clValue).length > 0) {
+                ctrl.displayText = String(ctrl.clValue);
+                ctrl.hasValue = true;
+                return;
+            }
+            if (ctrl._pickedText != null && String(ctrl._pickedText).length > 0) {
+                ctrl.displayText = String(ctrl._pickedText);
+                ctrl.hasValue = true;
+                return;
+            }
+            ctrl.displayText = ctrl.clPlaceholder || 'Nothing selected';
+            ctrl.hasValue = false;
+        };
+
+        ctrl.onClick = function ($event) {
+            if (ctrl.clDisabled) {
+                return;
+            }
+            const result = ctrl.clClick({
+                $event: $event,
+                meta: ctrl.clMeta,
+            });
+            $q.when(result).then(function (value) {
+                if (typeof value !== 'string') {
+                    return;
+                }
+                ctrl._pickedText = value;
+                ctrl.refreshDisplay();
+            }, angular.noop);
+        };
+    }],
+});
+
 angular.module('Cleep').component('configNumber', {
     template: `
         <config-basic

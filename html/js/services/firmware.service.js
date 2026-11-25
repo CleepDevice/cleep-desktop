@@ -28,7 +28,7 @@ function(electron, logger, modalService, devicesService, toast, ipcLifecycle, $r
             .then(function(list) {
                 self.firmwares = list || [];
                 self.hasCached = self.firmwares.length > 0;
-                $rootScope.$emit('firmware-cache-changed', self.firmwares);
+                $rootScope.$broadcast('firmware-cache-changed', self.firmwares);
                 return self.firmwares;
             })
             .catch(function(error) {
@@ -66,8 +66,15 @@ function(electron, logger, modalService, devicesService, toast, ipcLifecycle, $r
         electron.firmware.unknown(hashes)
             .then(function(unknown) {
                 if (!unknown || !unknown.length) {
-                    logger.debug('All firmwares already cached, skip popup', { hashes: hashes });
-                    return self.refreshList();
+                    // Dev Flash / re-offer: hash already local — go straight to Flash Pico.
+                    logger.debug('All firmwares already cached, open Flash Pico', { hashes: hashes });
+                    return self.refreshList().then(function() {
+                        toast.info('Firmware already cached — opening Flash Pico');
+                        $rootScope.$broadcast('open-page', {
+                            page: 'flashPico',
+                            selectedHash: hashes[0] || null,
+                        });
+                    });
                 }
                 return self.openDownloadDialog({
                     deviceUuid: deviceUuid,

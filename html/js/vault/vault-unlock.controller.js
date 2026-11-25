@@ -1,7 +1,7 @@
 angular
 .module('Cleep')
-.controller('vaultUnlockController', ['$scope', 'toastService', 'electronService', 'closeModal',
-function($scope, toast, electron, closeModal) {
+.controller('vaultUnlockController', ['$scope', 'toastService', 'electronService', 'closeModal', '$timeout',
+function($scope, toast, electron, closeModal, $timeout) {
     var self = this;
     self.panel = 'unlock';
     self.busy = false;
@@ -11,6 +11,8 @@ function($scope, toast, electron, closeModal) {
     self.nextPassphrase = '';
     self.passphraseConfirm = '';
     self.recoveryCodesText = '';
+    // Ignore paste briefly after open (Linux middle-click primary paste into autofocus).
+    self._ignorePasteUntil = Date.now() + 750;
 
     $scope.$on('$destroy', function() {
         if (!self.completed) {
@@ -19,6 +21,22 @@ function($scope, toast, electron, closeModal) {
             });
         }
     });
+
+    // Focus after middle-click paste window; keep readonly until then (blocks autofill too).
+    $timeout(function() {
+        var input = document.querySelector('md-dialog input[name="vault-passphrase"]');
+        if (!input) {
+            return;
+        }
+        input.removeAttribute('readonly');
+        input.focus();
+        input.select();
+        // Clear any paste that slipped in before we armed ignore.
+        if (Date.now() < self._ignorePasteUntil && input.value) {
+            input.value = '';
+            self.passphrase = '';
+        }
+    }, 350);
 
     self.readPassphrase = function() {
         // Prefer live DOM value: browser autofill often fills the input without
@@ -33,6 +51,19 @@ function($scope, toast, electron, closeModal) {
         if ($event && $event.keyCode === 13) {
             $event.preventDefault();
             self.unlock();
+        }
+    };
+
+    self.onPassphrasePaste = function($event) {
+        if (Date.now() < self._ignorePasteUntil) {
+            $event.preventDefault();
+        }
+    };
+
+    /** Block Linux middle-click paste into the passphrase field. */
+    self.onPassphraseMouse = function($event) {
+        if ($event && $event.button === 1) {
+            $event.preventDefault();
         }
     };
 

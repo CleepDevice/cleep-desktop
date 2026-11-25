@@ -29,15 +29,17 @@
                 cl-click="ctl.openRaspberryPiImager()"
             ></config-button>
 
-            <config-button
+            <config-picker
                 cl-icon="numeric-2-circle"
                 cl-title="{{ !ctl.installService.settings.isoraspios ? 'Select Cleep version you want to install on your SD card' : 'Select distribution you want to install on your SD card' }}"
-                cl-subtitle="{{ ctl.installService.installConfig.iso ? ctl.installService.installConfig.iso.label : 'No version selected' }}"
+                cl-value="ctl.isoLabel()"
+                cl-placeholder="No version selected"
                 cl-btn-icon="feature-search-outline"
-                cl-btn-style="md-raised md-primary"
+                cl-btn-style="primary"
+                cl-btn-tooltip="Choose image"
                 cl-disabled="ctl.installService.installing"
                 cl-click="ctl.openIsoDialog()"
-            ></config-button>
+            ></config-picker>
 
             <config-button
                 cl-icon="numeric-3-circle"

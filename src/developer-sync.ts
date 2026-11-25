@@ -140,6 +140,10 @@ const RSYNC_EXCLUDES = [
   'htmlcov',
   'dist',
   'build',
+  // Pico firmware artefacts on the device (cleep-cli pico build / packaging).
+  // Must be excluded so --delete does not wipe incremental cmake cache + UF2.
+  '.build',
+  '.dist',
 ];
 
 /** Shared ControlMaster sockets (native). WSL uses ``WSL_SSH_CONTROL_DIR`` instead. */

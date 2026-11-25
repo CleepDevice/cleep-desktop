@@ -212,6 +212,7 @@ angular
         checkPermissions: bindInvoke(api.firmware && api.firmware.checkPermissions),
         flashPreview: bindInvoke(api.firmware && api.firmware.flashPreview),
         flash: bindInvoke(api.firmware && api.firmware.flash),
+        cancelFlash: bindInvoke(api.firmware && api.firmware.cancelFlash),
         erase: bindInvoke(api.firmware && api.firmware.erase),
         onDownloadProgress: bindOnCoalesced(api.firmware && api.firmware.onDownloadProgress, {
             mode: 'latest',
@@ -234,7 +235,7 @@ angular
         syncNow: bindInvoke(api.developer && api.developer.syncNow), // optional folderNames[]
         listRemoteApps: bindInvoke(api.developer && api.developer.listRemoteApps),
         fetchDeviceLogs: bindInvoke(api.developer && api.developer.fetchDeviceLogs),
-        pullNow: bindInvoke(api.developer && api.developer.pullNow), // { moduleNames?, includeCore? }
+        pullNow: bindInvoke(api.developer && api.developer.pullNow), // { moduleNames?, includeCore?, selectForSync? }
         installRequirements: bindInvoke(api.developer && api.developer.installRequirements),
         onStatusChanged: bindOn(api.developer && api.developer.onStatusChanged),
         onSyncLog: bindOn(api.developer && api.developer.onSyncLog),

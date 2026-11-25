@@ -251,8 +251,8 @@ export async function listBootselDevices(
 }
 
 /**
- * Soft mismatch warnings between firmware targets and a detected BOOTSEL board.
- * Never blocks flashing — caller shows warnings and continues.
+ * Mismatch notes between firmware targets and a detected BOOTSEL board.
+ * ``error`` (wrong MCU family) should block flashing; ``warning`` is advisory.
  */
 export type FirmwareMismatchLevel = 'warning' | 'error';
 

@@ -63,37 +63,61 @@ function($rootScope, $scope, toast, confirm, logger, updateService, installServi
         $rootScope.$broadcast('open-page', { page: 'installManually' });
     };
 
+    self.isoLabel = function() {
+        var iso = installService.installConfig.iso;
+        return iso ? (iso.filename || iso.label || '') : '';
+    };
+
+    self.driveLabel = function() {
+        var drive = installService.installConfig.drive;
+        return drive ? (drive.description || drive.label || '') : '';
+    };
+
+    self.wifiLabel = function() {
+        var wifi = installService.installConfig.wifi;
+        return wifi ? (wifi.network || '') : '';
+    };
+
     self.openIsoDialog = function() {
-        modalService.open('isoDialogController', 'js/install/iso-dialog.html')
-            .then((iso) => {
+        return modalService.open('isoDialogController', 'js/install/iso-dialog.html')
+            .then(function(iso) {
+                if (!iso) {
+                    return undefined;
+                }
                 logger.debug('Selected iso', iso);
                 installService.installConfig.iso = iso;
                 if (iso.category !== 'cleepos') {
                     installService.installConfig.wifi = null;
                     installService.installConfig.network = 0;
                 }
-            })
-            .catch(() => { /* handle rejection */ });
+                return self.isoLabel();
+            });
     };
 
     self.openDriveDialog = function() {
-        modalService.open('driveController', 'js/install/drive-dialog.html')
+        return modalService.open('driveController', 'js/install/drive-dialog.html')
             .then(function(drive) {
+                if (!drive) {
+                    return undefined;
+                }
                 logger.debug('Selected drive', drive);
                 installService.installConfig.drive = drive;
-            })
-            .catch(() => { /* handle rejection */ });
+                return self.driveLabel();
+            });
     };
 
     self.openWifiDialog = function() {
-        modalService.open('wifiController', 'js/install/wifi-dialog.html', {
+        return modalService.open('wifiController', 'js/install/wifi-dialog.html', {
             network: installService.installConfig.network,
         })
             .then(function(wifi) {
+                if (!wifi) {
+                    return undefined;
+                }
                 logger.debug('Selected wifi', wifi);
                 installService.installConfig.wifi = wifi;
-            })
-            .catch(() => { /* handle rejection */ });
+                return self.wifiLabel();
+            });
     };
 
     self.startInstall = function() {

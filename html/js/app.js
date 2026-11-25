@@ -4,10 +4,10 @@ Cleep
 .controller('cleepController', ['$scope', '$rootScope', '$state', 'toolbarTaskService', 'modalService',
                                 '$timeout', '$transitions', 'settingsService', 'devicesService',
                                 'updateService', 'installService', 'monitoringService', 'developerSyncLogService',
-                                'downloadService', 'firmwareService', 'electronService', 'toastService', 'contentTabsService',
+                                'downloadService', 'firmwareService', 'publishAppService', 'electronService', 'toastService', 'contentTabsService',
 function($scope, $rootScope, $state, toolbarTask, modalService, $timeout, $transitions, settings,
         devicesService, updateService, installService, monitoringService, developerSyncLog, downloadService,
-        firmwareService, electron, toast, contentTabs) {
+        firmwareService, publishAppService, electron, toast, contentTabs) {
     var self = this;
     self.toolbarTask = toolbarTask;
     self.contentTabs = contentTabs;
@@ -457,6 +457,8 @@ function($scope, $rootScope, $state, toolbarTask, modalService, $timeout, $trans
         updateService.init();
         installService.init();
         devicesService.init();
+        firmwareService.init();
+        publishAppService.init();
         self.loadVaultStatus();
         self.loadDeveloperStatus();
         self.refreshWebsiteAuthAvailability();
@@ -637,7 +639,11 @@ function($scope, $rootScope, $state, toolbarTask, modalService, $timeout, $trans
         devicesService.selectDevice(null);
         // Avoid reloading the page when it is already the active ui-router state
         // (e.g. returning from a device tab that never left this state).
+        // Still forward params so pages like Flash Pico can apply a new selection.
         if ($state.current && $state.current.name === page) {
+            if (params && Object.keys(params).length) {
+                $rootScope.$broadcast('page-already-open', { page: page, params: params });
+            }
             return;
         }
         $state.go(page, params || {});
@@ -646,6 +652,8 @@ function($scope, $rootScope, $state, toolbarTask, modalService, $timeout, $trans
     /**
      * Middle-click a Desktop toolbar page: keep the main-tab device open as a
      * secondary tab, then open the page on the main tab.
+     * Defer until mouseup so Linux primary-selection paste cannot hit a newly
+     * focused field (e.g. vault passphrase) opened on mousedown.
      */
     self.onToolbarPageMouseDown = function($event, page, params) {
         if (!$event || $event.button !== 1) {
@@ -653,7 +661,28 @@ function($scope, $rootScope, $state, toolbarTask, modalService, $timeout, $trans
         }
         $event.preventDefault();
         $event.stopPropagation();
-        self.openPage(page, params || {}, { keepMainDevice: true });
+
+        var finished = false;
+        var finish = function(ev) {
+            if (finished) {
+                return;
+            }
+            if (ev && ev.button !== 1 && ev.type !== 'auxclick') {
+                return;
+            }
+            finished = true;
+            window.removeEventListener('mouseup', finish, true);
+            window.removeEventListener('auxclick', finish, true);
+            if (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+            }
+            $timeout(function() {
+                self.openPage(page, params || {}, { keepMainDevice: true });
+            }, 0);
+        };
+        window.addEventListener('mouseup', finish, true);
+        window.addEventListener('auxclick', finish, true);
     };
 
     $rootScope.$on('open-page', (_event, data) => {

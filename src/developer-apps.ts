@@ -162,8 +162,24 @@ export function resolveSelectedDeveloperApps(
 }
 
 /**
+ * Conventional Desktop folder for a device module name: ``cleepapp-<module>``.
+ * Remote path on the Pi stays ``/root/cleep-dev/modules/<module>/``.
+ */
+export function localFolderNameForModule(moduleName: string): string {
+  const module = String(moduleName || '').trim();
+  if (!module) {
+    throw new Error('Module name is required');
+  }
+  if (module.startsWith('cleepapp-')) {
+    return module;
+  }
+  return `cleepapp-${module}`;
+}
+
+/**
  * Local folder for a remote module name.
- * Prefers an existing valid app whose moduleName matches; otherwise ``<sources>/<moduleName>``.
+ * Prefers an existing valid app whose moduleName matches; otherwise
+ * ``<sources>/cleepapp-<module>`` (reuses a legacy bare ``<module>`` folder if present).
  */
 export function resolveLocalPathForModule(sourcesDir: string, moduleName: string): string {
   const root = String(sourcesDir || '').trim();
@@ -177,5 +193,17 @@ export function resolveLocalPathForModule(sourcesDir: string, moduleName: string
   if (existing) {
     return existing.absolutePath;
   }
-  return path.join(root, module);
+
+  const preferred = path.join(root, localFolderNameForModule(module));
+  if (fs.existsSync(preferred)) {
+    return preferred;
+  }
+
+  // Legacy pulls created ``<sources>/<module>``; keep reusing that tree if present.
+  const legacy = path.join(root, module);
+  if (module !== path.basename(preferred) && fs.existsSync(legacy)) {
+    return legacy;
+  }
+
+  return preferred;
 }

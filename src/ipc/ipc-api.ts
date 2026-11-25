@@ -81,6 +81,7 @@ export function createCleepApi(ipc: IpcPrimitives) {
       flashPreview: (request: FirmwareFlashRequest) =>
         ipc.invoke('firmware-flash-preview', request),
       flash: (request: FirmwareFlashRequest) => ipc.invoke('firmware-flash', request),
+      cancelFlash: () => ipc.invoke('firmware-cancel-flash'),
       erase: (request?: FirmwareEraseRequest) => ipc.invoke('firmware-erase', request || {}),
       onDownloadProgress: (listener: IpcListener<'firmware-download-progress'>) =>
         ipc.on('firmware-download-progress', listener),
@@ -103,8 +104,11 @@ export function createCleepApi(ipc: IpcPrimitives) {
         ipc.invoke('developer-sync-now', folderNames ? { folderNames } : {}),
       listRemoteApps: () => ipc.invoke('developer-list-remote-apps'),
       fetchDeviceLogs: () => ipc.invoke('developer-fetch-device-logs'),
-      pullNow: (request?: { moduleNames?: string[]; includeCore?: boolean }) =>
-        ipc.invoke('developer-pull-now', request || {}),
+      pullNow: (request?: {
+        moduleNames?: string[];
+        includeCore?: boolean;
+        selectForSync?: boolean;
+      }) => ipc.invoke('developer-pull-now', request || {}),
       installRequirements: (request?: { includeTest?: boolean; syncCore?: boolean }) =>
         ipc.invoke('developer-install-requirements', request || {}),
       onStatusChanged: (listener: IpcListener<'developer-status-changed'>) =>

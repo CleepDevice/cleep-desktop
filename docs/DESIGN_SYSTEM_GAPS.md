@@ -17,7 +17,7 @@ After copying Cleep’s Angular `config-*` / `cl-icon` framework into Desktop an
 | Help screenshots | Inline panel screenshots inside section bodies |
 | Changelog dialog | Markdown/HTML viewer for app changelog |
 
-Picker dialogs (ISO / drive / wifi) use `config-section` / `config-button` / `config-select` / `config-text` / `config-note` for chrome; selection UX is still “pick a row / fill fields,” not a dedicated picker widget.
+Flash / install preparation rows use `config-picker` (value + search button; `cl-click` returns the label string). Picker *dialogs* (ISO / drive / wifi / firmware / pico) still use `config-list` / `config-button` for the modal body.
 
 ## Intentional forks
 

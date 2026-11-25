@@ -123,6 +123,22 @@ function readSelectedApps(): string[] {
   return raw.map((item) => String(item || '').trim()).filter(Boolean);
 }
 
+/** Merge folder names into the developer selection (order preserved, unique). */
+function mergeSelectedApps(folderNames: string[]): string[] {
+  const current = readSelectedApps();
+  const seen = new Set(current);
+  const merged = current.slice();
+  for (const name of folderNames) {
+    const folderName = String(name || '').trim();
+    if (!folderName || seen.has(folderName)) {
+      continue;
+    }
+    seen.add(folderName);
+    merged.push(folderName);
+  }
+  return merged;
+}
+
 function readCoreEnabled(): boolean {
   return Boolean(appSettings.get<boolean>('cleep.developercore'));
 }
@@ -233,84 +249,89 @@ class AppDeveloper {
 
   /** Call after settings or devices change so watch/sync follow config. */
   public async reconcileWatcher(): Promise<void> {
-    const status = this.getStatus();
-    if (!this.isSyncReady(status)) {
-      await this.stopWatcher();
-      return;
-    }
-
-    const device = appDevices.getDevice(status.deviceUuid);
-    // SSH sync must keep working when cleepbus marks the device offline (Cleep down).
-    if (!device?.ip) {
-      await this.stopWatcher();
-      return;
-    }
-
-    const apps = resolveSelectedDeveloperApps(status.sourcesDir, status.selectedApps);
-    const watchPaths = [
-      ...apps.map((app) => app.absolutePath),
-      ...(status.coreOk && status.corePath ? [status.corePath] : []),
-    ];
-    const pathsKey = watchPaths.slice().sort().join('|');
-
-    if (this.watcher && this.watchedPathsKey === pathsKey) {
-      return;
-    }
-
-    await this.stopWatcher();
-    this.watchedPathsKey = pathsKey;
-    this.watcher = chokidar.watch(watchPaths, {
-      ignoreInitial: true,
-      // Cursor/editor saves often rewrite via temp+rename; wait for the file to settle.
-      awaitWriteFinish: { stabilityThreshold: 500, pollInterval: 100 },
-      ignored: [
-        /(^|[/\\])\../,
-        /node_modules/,
-        /\.git/,
-        /__pycache__/,
-        /\.venv/,
-        /venv/,
-        /\/modules(\/|$)/,
-      ],
-    });
-
-    const onChange = (changedPath: string) => {
-      const target = this.resolveWatchTarget(changedPath);
-      if (target) {
-        this.pendingWatchTargets.add(target);
+    try {
+      const status = this.getStatus();
+      if (!this.isSyncReady(status)) {
+        await this.stopWatcher();
+        return;
       }
-      this.scheduleSync('watch');
-    };
-    this.watcher.on('add', onChange);
-    this.watcher.on('change', onChange);
-    this.watcher.on('unlink', onChange);
-    this.watcher.on('addDir', onChange);
-    this.watcher.on('unlinkDir', onChange);
-    this.watcher.on('error', (error) => {
-      appLogger.warn('Developer sources watcher error', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    });
 
-    const logTargets = [
-      ...apps.map((app) => app.moduleName),
-      ...(status.coreOk ? [DEVELOPER_CORE_LOG_LABEL] : []),
-    ];
-    appLogger.info('Developer sources watcher started', {
-      apps: apps.map((app) => app.moduleName),
-      core: status.coreOk,
-    });
-    this.emitSyncLog({
-      level: 'info',
-      title: 'Watching developer sources',
-      detail: this.watchDetail(apps.length, status.coreOk),
-      deviceHostname: device.hostname || '',
-      deviceIp: device.ip || '',
-      apps: logTargets,
-      reason: 'start',
-    });
-    if (this.isSyncOnLoadEnabled()) {
-      this.scheduleSync('start');
+      const device = appDevices.getDevice(status.deviceUuid);
+      // SSH sync must keep working when cleepbus marks the device offline (Cleep down).
+      if (!device?.ip) {
+        await this.stopWatcher();
+        return;
+      }
+
+      const apps = resolveSelectedDeveloperApps(status.sourcesDir, status.selectedApps);
+      const watchPaths = [
+        ...apps.map((app) => app.absolutePath),
+        ...(status.coreOk && status.corePath ? [status.corePath] : []),
+      ];
+      const pathsKey = watchPaths.slice().sort().join('|');
+
+      if (this.watcher && this.watchedPathsKey === pathsKey) {
+        return;
+      }
+
+      await this.stopWatcher();
+      this.watchedPathsKey = pathsKey;
+      this.watcher = chokidar.watch(watchPaths, {
+        ignoreInitial: true,
+        // Cursor/editor saves often rewrite via temp+rename; wait for the file to settle.
+        awaitWriteFinish: { stabilityThreshold: 500, pollInterval: 100 },
+        ignored: [
+          /(^|[/\\])\../,
+          /node_modules/,
+          /\.git/,
+          /__pycache__/,
+          /\.venv/,
+          /venv/,
+          /\/modules(\/|$)/,
+        ],
+      });
+
+      const onChange = (changedPath: string) => {
+        const target = this.resolveWatchTarget(changedPath);
+        if (target) {
+          this.pendingWatchTargets.add(target);
+        }
+        this.scheduleSync('watch');
+      };
+      this.watcher.on('add', onChange);
+      this.watcher.on('change', onChange);
+      this.watcher.on('unlink', onChange);
+      this.watcher.on('addDir', onChange);
+      this.watcher.on('unlinkDir', onChange);
+      this.watcher.on('error', (error) => {
+        appLogger.warn('Developer sources watcher error', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+
+      const logTargets = [
+        ...apps.map((app) => app.moduleName),
+        ...(status.coreOk ? [DEVELOPER_CORE_LOG_LABEL] : []),
+      ];
+      appLogger.info('Developer sources watcher started', {
+        apps: apps.map((app) => app.moduleName),
+        core: status.coreOk,
+      });
+      this.emitSyncLog({
+        level: 'info',
+        title: 'Watching developer sources',
+        detail: this.watchDetail(apps.length, status.coreOk),
+        deviceHostname: device.hostname || '',
+        deviceIp: device.ip || '',
+        apps: logTargets,
+        reason: 'start',
+      });
+      if (this.isSyncOnLoadEnabled()) {
+        this.scheduleSync('start');
+      }
+    } finally {
+      // Preferences updates selection via settings; notify Sync UI without a page reload.
+      this.emitStatus();
     }
   }
 
@@ -342,8 +363,8 @@ class AppDeveloper {
 
   private addIpcs(): void {
     handleInvoke('developer-get-status', async () => {
-      // Refresh tools when the UI asks for status (preferences / toolbar).
-      await this.refreshSyncTools();
+      // Do not probe/emit here: UI status listeners often call getStatus, and
+      // refreshSyncTools() always emitStatus() — that would feedback-loop.
       return ipcOk(this.getStatus());
     });
 
@@ -410,7 +431,12 @@ class AppDeveloper {
             typeof request === 'object' &&
             (request as { includeCore?: unknown }).includeCore,
         );
-        await this.pullFromDevice(moduleNames, includeCore);
+        const selectForSync = Boolean(
+          request &&
+            typeof request === 'object' &&
+            (request as { selectForSync?: unknown }).selectForSync,
+        );
+        await this.pullFromDevice(moduleNames, includeCore, selectForSync);
         return ipcOk(this.getStatus());
       } catch (error) {
         return this.failFromError(error, 'Developer pull failed');
@@ -555,8 +581,15 @@ class AppDeveloper {
     }
   }
 
-  /** Pull remote modules (and optionally core) into the local sources directory. */
-  private async pullFromDevice(moduleNames: string[], includeCore: boolean): Promise<void> {
+  /**
+   * Pull remote modules (and optionally core) into the local sources directory.
+   * When ``selectForSync`` is true, downloaded app folders are added to developer sync selection.
+   */
+  private async pullFromDevice(
+    moduleNames: string[],
+    includeCore: boolean,
+    selectForSync = false,
+  ): Promise<void> {
     if (this.syncing) {
       return;
     }
@@ -583,12 +616,17 @@ class AppDeveloper {
     const apps: DeveloperAppEntry[] = modules.map((moduleName) => {
       const absolutePath = resolveLocalPathForModule(status.sourcesDir, moduleName);
       fs.mkdirSync(absolutePath, { recursive: true });
+      const folderName = path.basename(absolutePath);
+      const label =
+        folderName.toLowerCase() !== moduleName.toLowerCase()
+          ? `${folderName} → ${moduleName}`
+          : folderName;
       return {
-        folderName: moduleName,
+        folderName,
         absolutePath,
         valid: true,
         moduleName,
-        label: moduleName,
+        label,
         icon: 'puzzle',
       };
     });
@@ -632,6 +670,11 @@ class AppDeveloper {
       await Promise.all(jobs);
       this.lastSyncAt = Date.now();
       this.setSyncState('ok', '');
+      if (selectForSync && apps.length) {
+        this.selectPulledApps(apps.map((app) => app.folderName));
+      }
+      await this.reconcileWatcher();
+      this.emitStatus();
       this.emitSyncLog({
         level: 'success',
         title: 'Download completed',
@@ -662,6 +705,20 @@ class AppDeveloper {
         this.scheduleSync('queued');
       }
     }
+  }
+
+  /**
+   * After a manual download, add local folders to the sync selection so watch/upload
+   * work without restarting Desktop or reopening Preferences.
+   */
+  private selectPulledApps(folderNames: string[]): void {
+    const next = mergeSelectedApps(folderNames);
+    const current = readSelectedApps();
+    if (next.length === current.length && next.every((name) => current.includes(name))) {
+      return;
+    }
+    appSettings.set('cleep.developerapps', next);
+    appLogger.info('Developer apps selected after download', { apps: next });
   }
 
   private failFromError(error: unknown, fallback: string) {

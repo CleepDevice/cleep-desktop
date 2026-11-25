@@ -1,11 +1,20 @@
 import axios from 'axios';
 import fs from 'fs';
+import https from 'https';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { app } from 'electron';
 import { Transform } from 'stream';
 import { appLogger } from '../app-logger';
 import crypto from 'crypto';
+
+/** Cleep devices use a self-signed cert; Chromium allows it via certificate-error, Node does not. */
+export const insecureHttpsAgent = new https.Agent({ rejectUnauthorized: false });
+
+export type DownloadFileOptions = {
+  /** Accept self-signed / untrusted TLS (device HTTPS). Default false. */
+  insecureSsl?: boolean;
+};
 
 export interface IDownloadProgress {
   percent: number;
@@ -56,6 +65,7 @@ export async function downloadFile(
   downloadProgressCallback: OnDownloadProgressCallback,
   sha256?: string,
   auth?: { username: string; password: string },
+  options?: DownloadFileOptions,
 ): Promise<string> {
   const headers = { 'user-agent': 'Mozilla/5.0 (Windows NT 6.3; rv:36.0) Gecko/20100101 Firefox/36.0' };
   const tmpFilename = path.join(app.getPath('temp'), uuidv4() + '.zip');
@@ -72,6 +82,7 @@ export async function downloadFile(
     auth: auth || undefined,
     responseType: 'stream',
     signal: abortDownloads[url].signal,
+    httpsAgent: options?.insecureSsl ? insecureHttpsAgent : undefined,
   });
   const totalSize = Number(download.headers['content-length']) || 0;
   appLogger.debug(`File to download size ${totalSize}`);

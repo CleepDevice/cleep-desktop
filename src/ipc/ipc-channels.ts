@@ -22,6 +22,7 @@ export const INVOKE_CHANNELS = [
   'firmware-check-permissions',
   'firmware-flash-preview',
   'firmware-flash',
+  'firmware-cancel-flash',
   'firmware-erase',
   'news-cache-get',
   'news-cache-save',

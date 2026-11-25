@@ -22,10 +22,11 @@
                        name="vault-passphrase"
                        ng-model="ctl.passphrase"
                        ng-keydown="ctl.onPassphraseKeydown($event)"
+                       ng-paste="ctl.onPassphrasePaste($event)"
+                       ng-mousedown="ctl.onPassphraseMouse($event)"
+                       ng-mouseup="ctl.onPassphraseMouse($event)"
                        autocomplete="off"
-                       readonly
-                       onfocus="this.removeAttribute('readonly');"
-                       autofocus>
+                       readonly>
             </md-input-container>
 
             <div layout="row" layout-align="space-between center" class="vault-unlock-actions">

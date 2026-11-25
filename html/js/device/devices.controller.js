@@ -1,7 +1,7 @@
 angular
 .module('Cleep')
-.controller('devicesController', ['$state', 'devicesService', 'toastService', 'confirmService', '$rootScope', 'loggerService', 'electronService', 'contentTabsService',
-function($state, devicesService, toastService, confirmService, $rootScope, logger, electron, contentTabs) {
+.controller('devicesController', ['$state', 'devicesService', 'toastService', 'confirmService', '$rootScope', 'loggerService', 'electronService', 'contentTabsService', '$timeout',
+function($state, devicesService, toastService, confirmService, $rootScope, logger, electron, contentTabs, $timeout) {
     var self = this;
     self.devicesService = devicesService;
 
@@ -19,14 +19,39 @@ function($state, devicesService, toastService, confirmService, $rootScope, logge
         self.openDevicePage(device, { newTab: true });
     };
 
-    /** Middle-click → same as Open in new tab. */
+    /**
+     * Middle-click → same as Open in new tab.
+     * Defer until mouseup: on Linux, middle-click pastes the primary selection into
+     * whatever gains focus (e.g. vault passphrase) if we open the dialog on mousedown.
+     */
     self.onDeviceMouseDown = function($event, device) {
         if (!$event || $event.button !== 1) {
             return;
         }
         $event.preventDefault();
         $event.stopPropagation();
-        self.openDevicePage(device, { newTab: true });
+
+        var finished = false;
+        var finish = function(ev) {
+            if (finished) {
+                return;
+            }
+            if (ev && ev.button !== 1 && ev.type !== 'auxclick') {
+                return;
+            }
+            finished = true;
+            window.removeEventListener('mouseup', finish, true);
+            window.removeEventListener('auxclick', finish, true);
+            if (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+            }
+            $timeout(function() {
+                self.openDevicePage(device, { newTab: true });
+            }, 0);
+        };
+        window.addEventListener('mouseup', finish, true);
+        window.addEventListener('auxclick', finish, true);
     };
 
     self.goDeviceAuthPage = function(device, options) {

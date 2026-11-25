@@ -150,6 +150,19 @@ describe('developer-apps', () => {
     expect(resolveLocalPathForModule(root, 'audio')).toBe(
       path.join(root, 'cleepapp-audio'),
     );
-    expect(resolveLocalPathForModule(root, 'brandnew')).toBe(path.join(root, 'brandnew'));
+    // New pulls use the Desktop convention cleepapp-<module>
+    expect(resolveLocalPathForModule(root, 'brandnew')).toBe(
+      path.join(root, 'cleepapp-brandnew'),
+    );
+    expect(resolveLocalPathForModule(root, 'christmas')).toBe(
+      path.join(root, 'cleepapp-christmas'),
+    );
+  });
+
+  it('reuses a legacy bare module folder when present', () => {
+    const root = makeSourcesRoot();
+    const legacy = path.join(root, 'christmastree');
+    fs.mkdirSync(legacy, { recursive: true });
+    expect(resolveLocalPathForModule(root, 'christmastree')).toBe(legacy);
   });
 });

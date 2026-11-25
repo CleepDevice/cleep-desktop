@@ -212,6 +212,7 @@ export const INVOKE_REQUEST_SCHEMAS: InvokeSchemaMap = {
     targetId: z.string().optional(),
     autoPrepare: z.boolean().optional(),
   }),
+  'firmware-cancel-flash': null,
   'firmware-erase': z.object({
     mountPath: z.string().optional(),
     targetId: z.string().optional(),

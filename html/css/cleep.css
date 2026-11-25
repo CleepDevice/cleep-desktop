@@ -1614,6 +1614,92 @@ device-webview {
   }
 }
 
+/* Publish interest dialog (no public market yet → Discord) */
+md-dialog.publish-interest-dialog {
+  max-width: 440px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.publish-interest-content {
+  padding: 0 !important;
+}
+
+.publish-interest-hero {
+  padding: 28px 28px 20px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse 120% 80% at 50% -10%, rgb(229 57 53 / 22%), transparent 55%),
+    linear-gradient(180deg, #fdecea 0%, #fff 100%);
+}
+
+.publish-interest-badge {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  /* Same primary blue-grey badge as app-page-lead */
+  background:
+    linear-gradient(145deg, #90a4ae 0%, #607d8b 55%, #546e7a 100%);
+  box-shadow: 0 4px 12px rgb(96 125 139 / 18%);
+}
+
+.publish-interest-badge md-icon {
+  width: 28px;
+  height: 28px;
+  color: #fff;
+}
+
+.publish-interest-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #c62828;
+}
+
+.publish-interest-lead {
+  margin: 10px 0 0;
+  max-width: 34em;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #546e7a;
+}
+
+.publish-interest-body {
+  margin: 0;
+  padding: 20px 28px 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #37474f;
+  text-align: center;
+}
+
+.publish-interest-app {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: #eceff1;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: #263238;
+}
+
+.publish-interest-actions {
+  padding: 12px 20px 16px !important;
+}
+
+.publish-interest-discord-btn md-icon,
+.publish-interest-sponsors-btn md-icon {
+  margin-right: 6px;
+  margin-top: -2px;
+}
+
+.publish-interest-sponsors-btn md-icon {
+  color: #c62828;
+}
+
 /* vault unlock dialog */
 .vault-unlock-content {
   padding: 24px 28px 20px !important;
@@ -1974,6 +2060,26 @@ a.md-button.cl-button-sm {
     box-sizing: border-box;
 }
 
+.config-picker-controls {
+    max-width: 100%;
+    gap: 4px;
+}
+
+.config-picker-value {
+    margin-right: 4px;
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    opacity: 0.87;
+}
+
+.config-picker-value-empty {
+    opacity: 0.54;
+    font-style: italic;
+}
+
 /* Right-side control in config-progress (next to optional cancel). */
 .config-progress-bar {
     min-width: 260px;
@@ -2232,6 +2338,14 @@ a.md-button.cl-button-sm {
 
 .config-tabs md-tab-content {
     padding-top: 8px;
+}
+
+/*
+ * Angular Material sets transform:translate(0,0) on md-tab-content. Even identity
+ * transforms make Chromium offset mouse text selection. Drop it on the active panel.
+ */
+.config-tabs md-tab-content.md-active {
+    transform: none !important;
 }
 
 /********** config-table ***********/

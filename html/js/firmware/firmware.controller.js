@@ -22,7 +22,7 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
 
     self.firmwareSubtitle = function() {
         if (!self.selectedFirmware) {
-            return 'No firmware selected';
+            return '';
         }
         var fw = self.selectedFirmware;
         var parts = [fw.name || fw.id];
@@ -37,7 +37,7 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
 
     self.picoSubtitle = function() {
         if (!self.selectedPico) {
-            return 'No Pico selected';
+            return '';
         }
         return self.selectedPico.title + ' - ' + (self.selectedPico.subtitle || '');
     };
@@ -49,6 +49,8 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
             && self.permissionOk
             && !self.flashing
             && self.selectedPico.accessible !== false
+            // MCU family mismatch (RP2040 vs RP2350) — do not allow a dead flash.
+            && !(self.mismatchErrors && self.mismatchErrors.length)
         );
     };
 
@@ -84,12 +86,14 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
             'firmwarePickerController',
             'js/firmware/firmware-picker-dialog.html'
         ).then(function(fw) {
-            if (fw) {
-                self.selectedFirmware = fw;
-                self.clearResult();
-                self.refreshMismatchNotes();
+            if (!fw) {
+                return undefined;
             }
-        }).catch(angular.noop);
+            self.selectedFirmware = fw;
+            self.clearResult();
+            self.refreshMismatchNotes();
+            return self.firmwareSubtitle();
+        });
     };
 
     self.openPicoPicker = function() {
@@ -97,19 +101,21 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
             'picoPickerController',
             'js/firmware/pico-picker-dialog.html'
         ).then(function(target) {
-            if (target) {
-                self.selectedPico = target;
-                self.clearResult();
-                if (target.accessible === false) {
-                    self.permissionOk = false;
-                    self.permissionMessage = target.accessError || self.permissionMessage;
-                    self.clearMismatchNotes();
-                } else {
-                    self.checkPermissions();
-                    self.refreshMismatchNotes();
-                }
+            if (!target) {
+                return undefined;
             }
-        }).catch(angular.noop);
+            self.selectedPico = target;
+            self.clearResult();
+            if (target.accessible === false) {
+                self.permissionOk = false;
+                self.permissionMessage = target.accessError || self.permissionMessage;
+                self.clearMismatchNotes();
+            } else {
+                self.checkPermissions();
+                self.refreshMismatchNotes();
+            }
+            return self.picoSubtitle();
+        });
     };
 
     self.clearResult = function() {
@@ -194,6 +200,15 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
         });
     };
 
+    self.cancelFlash = function() {
+        if (!self.flashing) {
+            return;
+        }
+        electron.firmware.cancelFlash().catch(function(error) {
+            logger.warn('Cancel flash failed', error);
+        });
+    };
+
     self.startFlash = function() {
         if (!self.canFlash()) {
             if (!self.selectedFirmware || !self.selectedPico) {
@@ -234,8 +249,41 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
                 toast.success('Pico flashed');
             })
             .catch(function(error) {
-                logger.error('Flash failed', error);
                 var message = (error && error.message) || 'Flash failed';
+                var cancelled = /cancelled/i.test(message);
+                if (cancelled) {
+                    self.resultType = '';
+                    self.resultMessage = '';
+                    self.progressLabel = 'Flash cancelled';
+                    self.percent = 0;
+                    self.progressInfinite = false;
+                    toast.info('Flash cancelled');
+                    return;
+                }
+                // Main process still busy (e.g. stuck BOOTSEL wait) while UI thought it was idle.
+                if (/already running/i.test(message)) {
+                    self.resultType = 'error';
+                    self.resultMessage =
+                        'A previous flash is still running in the background. '
+                        + 'It was cancelled for you — click Flash again. '
+                        + 'When asked, put the Pico in BOOTSEL (hold the button, plug USB, release).';
+                    self.progressLabel = self.resultMessage;
+                    self.percent = 0;
+                    self.progressInfinite = false;
+                    // Always clear main-process flash lock + quit block before asking to retry.
+                    return electron.firmware.cancelFlash()
+                        .then(function() {
+                            toast.warning('Previous flash cancelled — click Flash again');
+                        })
+                        .catch(function(cancelError) {
+                            logger.warn('Cancel stuck flash failed', cancelError);
+                            electron.firmware.setBlocking(false).catch(angular.noop);
+                            toast.error(
+                                'Could not cancel the previous flash. Restart CleepDesktop, then try again.'
+                            );
+                        });
+                }
+                logger.error('Flash failed', error);
                 self.resultType = 'error';
                 self.resultMessage = message;
                 self.progressLabel = message;
@@ -304,12 +352,64 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
         });
     };
 
+    self.hashMatches = function(fwHash, wanted) {
+        if (!fwHash || !wanted) {
+            return false;
+        }
+        return fwHash === wanted
+            || fwHash === 'sha256:' + wanted
+            || ('sha256:' + fwHash) === wanted;
+    };
+
+    /** Apply selection from an already-loaded ``self.firmwares`` list. */
+    self.applySelectedHash = function(hash) {
+        if (!hash) {
+            return null;
+        }
+        var match = self.firmwares.find(function(fw) {
+            return self.hashMatches(fw.hash, hash);
+        });
+        if (match) {
+            self.selectedFirmware = match;
+            self.clearResult();
+            self.refreshMismatchNotes();
+        } else {
+            logger.warn('Firmware hash not in cache', { hash: hash });
+        }
+        return match || null;
+    };
+
+    /**
+     * Select a cached firmware by hash (device offer / open-page selectedHash).
+     * Refreshes the list first so a newly cached package is visible.
+     */
+    self.selectFirmwareByHash = function(hash) {
+        if (!hash) {
+            return Promise.resolve(null);
+        }
+        return self.refreshList().then(function() {
+            return self.applySelectedHash(hash);
+        });
+    };
+
     var unsubCache = $scope.$on('firmware-cache-changed', function(_event, list) {
         self.firmwares = list || [];
     });
 
+    // Flash Pico already open: device re-offer must force the offered firmware.
+    var unsubAlreadyOpen = $scope.$on('page-already-open', function(_event, data) {
+        if (!data || data.page !== 'flashPico') {
+            return;
+        }
+        var hash = data.params && data.params.selectedHash;
+        if (hash) {
+            self.selectFirmwareByHash(hash);
+        }
+    });
+
     $scope.$on('$destroy', function() {
         unsubCache();
+        unsubAlreadyOpen();
         if (typeof self._unsub === 'function') {
             self._unsub();
             self._unsub = null;
@@ -319,14 +419,6 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
 
     self.checkPermissions();
     self.refreshList().then(function() {
-        var hash = $stateParams.selectedHash;
-        if (hash) {
-            var match = self.firmwares.find(function(fw) {
-                return fw.hash === hash || fw.hash === 'sha256:' + hash || ('sha256:' + fw.hash) === hash;
-            });
-            if (match) {
-                self.selectedFirmware = match;
-            }
-        }
+        self.applySelectedHash($stateParams.selectedHash);
     });
 }]);

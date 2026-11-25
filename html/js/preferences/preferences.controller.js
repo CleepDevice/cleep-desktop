@@ -123,7 +123,10 @@ function($scope, $rootScope, $filter, debounce, toast, settingsService, electron
         self.refreshDeveloperSshStatus();
     };
 
-    self.refreshDeveloperApps = function() {
+    /**
+     * @param {object} [statusHint] developer status from onStatusChanged (avoids getStatus re-entry)
+     */
+    self.refreshDeveloperApps = function(statusHint) {
         if (!electron.developer || !electron.developer.listApps) {
             self.developerAppEntries = [];
             self.developerAppChecks = {};
@@ -139,9 +142,15 @@ function($scope, $rootScope, $filter, debounce, toast, settingsService, electron
             return Promise.resolve();
         }
 
+        var statusPromise = statusHint
+            ? Promise.resolve(statusHint)
+            : (electron.developer.getStatus
+                ? electron.developer.getStatus()
+                : Promise.resolve({}));
+
         return Promise.all([
             electron.developer.listApps(),
-            electron.developer.getStatus ? electron.developer.getStatus() : Promise.resolve({}),
+            statusPromise,
         ])
             .then(function(results) {
                 var entries = results[0] || [];
@@ -156,7 +165,10 @@ function($scope, $rootScope, $filter, debounce, toast, settingsService, electron
                 }
 
                 var selected = {};
-                var saved = (self.settings.cleep && self.settings.cleep.developerapps) || [];
+                // Prefer main-process selection (e.g. after a Download) over a stale modal copy.
+                var saved = Array.isArray(status.selectedApps)
+                    ? status.selectedApps
+                    : ((self.settings.cleep && self.settings.cleep.developerapps) || []);
                 if (!Array.isArray(saved)) {
                     saved = [];
                 }
@@ -176,7 +188,15 @@ function($scope, $rootScope, $filter, debounce, toast, settingsService, electron
                 });
                 self.developerAppChecks = selected;
                 if (self.settings.cleep) {
-                    self.settings.cleep.developerapps = nextSelected;
+                    var prev = self.settings.cleep.developerapps || [];
+                    var same = prev.length === nextSelected.length
+                        && nextSelected.every(function(name, index) {
+                            return name === prev[index];
+                        });
+                    // Avoid deep-watch → saveSettings storms when selection is unchanged.
+                    if (!same) {
+                        self.settings.cleep.developerapps = nextSelected;
+                    }
                 }
             })
             .catch(function() {
@@ -298,7 +318,7 @@ function($scope, $rootScope, $filter, debounce, toast, settingsService, electron
     };
 
     self.openDiscord = function() {
-        electron.shell.openUrl('https://discord.com/channels/1541381052285583380/');
+        electron.shell.openUrl('https://discord.com/channels/1541381052285583380/1574497342407581706');
     };
 
     $scope.$on('config-tabs:shown', function(_event, tabId) {
@@ -310,6 +330,18 @@ function($scope, $rootScope, $filter, debounce, toast, settingsService, electron
             self.refreshDeveloperDeviceOptions();
         }
     });
+
+    var unsubDeveloperStatus = null;
+    if (electron.developer && electron.developer.onStatusChanged) {
+        // Keep the Preferences app checklist in sync after Download (main updates selection).
+        // Pass the event status — never call getStatus() from this listener.
+        unsubDeveloperStatus = electron.developer.onStatusChanged(function(_event, status) {
+            if (self.selectedTabId === 'developer' || (self.settings.cleep && self.settings.cleep.developer)) {
+                self.refreshDeveloperApps(status || {});
+                $scope.$applyAsync();
+            }
+        });
+    }
 
     $scope.$watch(
         function() {
@@ -441,6 +473,9 @@ function($scope, $rootScope, $filter, debounce, toast, settingsService, electron
             clearInterval(self.networkPollTimer);
         }
         unwatchDevices();
+        if (typeof unsubDeveloperStatus === 'function') {
+            unsubDeveloperStatus();
+        }
     });
 
     self.getSettings = function() {

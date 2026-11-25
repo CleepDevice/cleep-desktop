@@ -9,7 +9,7 @@ import { appContext } from './app-context';
 import { appDevices } from './app-devices';
 import { handleInvoke, ipcErr, ipcOk, sendToRenderer } from './ipc/ipc-main';
 import { asBasename, resolvePathInside } from './utils/safe-path';
-import { downloadFile, generateSha256 } from './utils/download';
+import { downloadFile, generateSha256, insecureHttpsAgent } from './utils/download';
 import {
   buildMismatchNotes,
   flashUf2ToBootsel,
@@ -165,6 +165,8 @@ export class AppFirmware {
   private window: BrowserWindow | null = null;
   private downloading = false;
   private flashing = false;
+  /** Abort the in-flight flash/erase waits (BOOTSEL poll, etc.). */
+  private flashAbort: AbortController | null = null;
 
   constructor() {
     if (!fs.existsSync(this.rootDir)) {
@@ -308,6 +310,33 @@ export class AppFirmware {
         return ipcErr('FIRMWARE_ERASE_FAILED', message);
       }
     });
+
+    handleInvoke('firmware-cancel-flash', () => {
+      try {
+        this.cancelFlash();
+        return ipcOk(true);
+      } catch (error) {
+        appLogger.error('Unable to cancel firmware flash', { error });
+        return ipcErr('FIRMWARE_CANCEL_FAILED', 'Unable to cancel firmware flash');
+      }
+    });
+  }
+
+  /** Request abort of the current flash/erase wait loops and clear quit-block. */
+  public cancelFlash(): void {
+    this.flashAbort?.abort();
+    this.flashing = false;
+    this.flashAbort = null;
+    // Force-clear quit block even if a download is unrelated — flash cancel must unlock UI.
+    appContext.setClosingBlocked(false);
+    const message = 'Flash cancelled';
+    this.emitFlashProgress({ status: 'error', percent: 100, error: message, current: message });
+  }
+
+  private throwIfFlashAborted(): void {
+    if (this.flashAbort?.signal.aborted) {
+      throw new Error('Flash cancelled');
+    }
   }
 
   public setBlocking(blocked: boolean): void {
@@ -563,12 +592,15 @@ export class AppFirmware {
     onPercent: (percent: number) => void,
   ): Promise<string> {
     // Probe auth requirement with a quick HEAD when possible; fall back to GET stream.
+    // Device RPC is usually HTTPS with Cleep's self-signed cert (Node ≠ Chromium).
+    const insecureSsl = url.startsWith('https:');
     if (auth) {
       try {
         await axios.head(url, {
           auth,
           timeout: 10000,
           validateStatus: (status) => status < 500,
+          httpsAgent: insecureSsl ? insecureHttpsAgent : undefined,
         });
       } catch {
         /* continue; downloadFile will surface the real error */
@@ -584,6 +616,7 @@ export class AppFirmware {
       },
       sha256Hex,
       auth,
+      { insecureSsl },
     );
   }
 
@@ -662,12 +695,14 @@ export class AppFirmware {
       const devices = await listBootselDevices();
       const device = devices.find((item) => item.mountPath === resolved.mountPath);
       const mismatch = splitMismatchNotes(firmware.targets, device);
+      const blocked = mismatch.errors.length > 0;
       return {
         firmware,
         device,
         warnings: mismatch.warnings,
         errors: mismatch.errors,
-        flashable: true,
+        flashable: !blocked,
+        reason: blocked ? mismatch.errors[0] : undefined,
         mode: 'uf2',
       };
     }
@@ -687,7 +722,10 @@ export class AppFirmware {
    */
   public async flashSmart(request: FirmwareFlashRequest): Promise<void> {
     if (this.flashing) {
-      throw new Error('A firmware flash is already running');
+      throw new Error(
+        'A firmware flash is already running. Click Cancel on the progress bar, then Flash again. '
+          + 'If nothing happens, restart CleepDesktop.',
+      );
     }
     if (!request?.hash) {
       throw new Error('Invalid flash request');
@@ -699,6 +737,7 @@ export class AppFirmware {
     }
 
     this.flashing = true;
+    this.flashAbort = new AbortController();
     this.setBlocking(true);
 
     try {
@@ -708,6 +747,7 @@ export class AppFirmware {
         targets: firmware.targets,
       });
       await this.assertCachedFirmwareIntegrity(firmware);
+      this.throwIfFlashAborted();
       if (isMicroPythonKind(firmware.kind)) {
         await this.flashMicroPythonAppSmart(firmware, request);
       } else if (UF2_KINDS.has(firmware.kind)) {
@@ -718,6 +758,8 @@ export class AppFirmware {
       addPlatformBreadcrumb('pico-flash', 'Flash completed', { hash: firmware.hash });
     } finally {
       this.flashing = false;
+      this.flashAbort = null;
+      this.setBlocking(false);
     }
   }
 
@@ -732,7 +774,10 @@ export class AppFirmware {
    */
   public async erasePico(request: FirmwareEraseRequest = {}): Promise<void> {
     if (this.flashing) {
-      throw new Error('A firmware flash is already running');
+      throw new Error(
+        'A firmware flash is already running. Click Cancel on the progress bar, then try again. '
+          + 'If nothing happens, restart CleepDesktop.',
+      );
     }
 
     this.flashing = true;
@@ -805,6 +850,7 @@ export class AppFirmware {
   ): Promise<PicoBootselDevice> {
     const started = Date.now();
     while (Date.now() - started < timeoutMs) {
+      this.throwIfFlashAborted();
       await tryAutomountBootselVolumes();
       const devices = await listBootselDevices();
       if (preferredMount) {
@@ -832,14 +878,24 @@ export class AppFirmware {
   private async flashUf2Smart(firmware: CachedFirmware, request: FirmwareFlashRequest): Promise<void> {
     const resolved = await this.resolveFlashPaths(request);
     let mountPath = resolved.mountPath;
+    let bootselDevice: PicoBootselDevice | undefined;
     if (!mountPath) {
       this.emitFlashProgress({
         status: 'running',
         percent: 2,
         current: 'Hold the BOOTSEL button, then plug the Pico back in…',
       });
-      const device = await this.waitForBootselDevice();
-      mountPath = device.mountPath;
+      bootselDevice = await this.waitForBootselDevice();
+      mountPath = bootselDevice.mountPath;
+    } else {
+      const devices = await listBootselDevices();
+      bootselDevice = devices.find((item) => item.mountPath === mountPath);
+    }
+    if (bootselDevice) {
+      const mismatch = splitMismatchNotes(firmware.targets, bootselDevice);
+      if (mismatch.errors.length) {
+        throw new Error(mismatch.errors[0]);
+      }
     }
     await this.flashUf2(firmware, mountPath, 'Writing firmware…');
     this.emitFlashProgress({ status: 'success', percent: 100, current: 'Done' });
@@ -904,13 +960,16 @@ export class AppFirmware {
     if (serialPath) {
       this.emitFlashProgress({
         status: 'running',
-        percent: 3,
-        current: 'Checking the Pico…',
+        percent: 5,
+        current: 'Checking whether MicroPython is already on the Pico…',
       });
       needsRuntime = !(await probeMicroPython(serialPath));
+      this.throwIfFlashAborted();
     }
 
     if (needsRuntime) {
+      // Native UF2 / empty board: install MicroPython runtime via BOOTSEL first.
+      serialPath = undefined;
       let mountPath = resolved.mountPath;
       let bootselBoardId: string | undefined;
       if (mountPath) {
@@ -920,7 +979,8 @@ export class AppFirmware {
         this.emitFlashProgress({
           status: 'running',
           percent: 32,
-          current: 'Hold the BOOTSEL button, then plug the Pico back in…',
+          current:
+            'MicroPython is not running on this Pico. Hold BOOTSEL, then plug the USB back in…',
         });
         const device = await this.waitForBootselDevice();
         mountPath = device.mountPath;

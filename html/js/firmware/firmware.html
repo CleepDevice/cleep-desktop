@@ -23,23 +23,29 @@
                 cl-note="{{ ctl.permissionMessage }}"
             ></config-note>
 
-            <config-button
+            <config-picker
                 cl-title="Select the firmware you want to flash"
-                cl-subtitle="{{ ctl.firmwareSubtitle() }}"
+                cl-icon="chip"
+                cl-value="ctl.firmwareSubtitle()"
+                cl-placeholder="No firmware selected"
                 cl-btn-icon="feature-search-outline"
-                cl-btn-style="md-raised md-primary"
+                cl-btn-style="primary"
+                cl-btn-tooltip="Choose firmware"
                 cl-disabled="ctl.flashing"
                 cl-click="ctl.openFirmwarePicker()"
-            ></config-button>
+            ></config-picker>
 
-            <config-button
+            <config-picker
                 cl-title="Plug your Pico and select it from the list"
-                cl-subtitle="{{ ctl.picoSubtitle() }}"
+                cl-icon="usb"
+                cl-value="ctl.picoSubtitle()"
+                cl-placeholder="No Pico selected"
                 cl-btn-icon="feature-search-outline"
-                cl-btn-style="md-raised md-primary"
+                cl-btn-style="primary"
+                cl-btn-tooltip="Choose Pico"
                 cl-disabled="ctl.flashing"
                 cl-click="ctl.openPicoPicker()"
-            ></config-button>
+            ></config-picker>
 
             <config-note
                 ng-repeat="message in ctl.mismatchErrors track by $index"
@@ -69,7 +75,10 @@
                 cl-model="ctl.percent"
                 cl-show-percent="true"
                 cl-infinite="ctl.progressInfinite"
-                cl-btn-disabled="true"
+                cl-btn-disabled="!ctl.flashing"
+                cl-btn-icon="cancel"
+                cl-btn-tooltip="Cancel flash"
+                cl-cancel="ctl.cancelFlash()"
             ></config-progress>
 
             <div class="pico-bootsel-guide" ng-if="ctl.showBootselGuide()" role="img" aria-label="Hold BOOTSEL, plug USB, then release BOOTSEL">

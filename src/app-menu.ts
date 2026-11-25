@@ -1,6 +1,8 @@
-import { app, BrowserWindow, Menu, MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, Menu, MenuItemConstructorOptions, shell } from 'electron';
 import { appContext } from './app-context';
 import { sendToRenderer } from './ipc/ipc-main';
+
+const GITHUB_SPONSORS_URL = 'https://github.com/sponsors/CleepDevice';
 
 export function createAppMenu(window: BrowserWindow): void {
   const subMenuFile: MenuItemConstructorOptions = {
@@ -74,6 +76,12 @@ export function createAppMenu(window: BrowserWindow): void {
         label: 'Get support',
         click: () => {
           sendToRenderer(window, 'open-page', { page: 'support' });
+        },
+      },
+      {
+        label: 'Sponsor Cleep',
+        click: () => {
+          void shell.openExternal(GITHUB_SPONSORS_URL);
         },
       },
       {

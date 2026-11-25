@@ -170,6 +170,7 @@ export type InvokeContract = {
     response: IpcResult<FirmwareFlashPreview>;
   };
   'firmware-flash': { request: FirmwareFlashRequest; response: IpcResult<true> };
+  'firmware-cancel-flash': { request: void; response: IpcResult<true> };
   'firmware-erase': { request: FirmwareEraseRequest; response: IpcResult<true> };
   'news-cache-get': {
     request: void;
