@@ -2,80 +2,65 @@
 
 ## [Unreleased]
 
-### Changed
-
-- Discord interest dialog (no public market): dedicated layout with hero, app name chip, Join Discord / GitHub Sponsors CTAs
-- Help menu: add « Sponsor Cleep » (opens https://github.com/sponsors/CleepDevice)
+## [1.1.0] - 2026-11-30
 
 ### Added
 
-- Add way to install Cleep dependencies
-- Listen for `developer.publish.request`: market confirm when `cleep.apiurl` is set, otherwise Discord interest dialog
-- Pico MicroPython-app flash (USB serial push of ``files/`` via raw REPL)
-- Pico flash wizard (BOOTSEL detect → mismatch warnings → UF2 write for ``native`` / ``micropython-runtime``)
-- Pico firmware cache: blocking download dialog on ``update.module.firmware``, Flash Pico toolbar/page (list/delete; flash wizard next)
-- Implement internal vault to store keys
-- Live `core.remoteaccess.update` handling: force-update peer remote URLs without reconnection
-- Remote devices section in the left panel (open device via public URL)
-- Off-LAN remote URL refresh via provider descriptor (vault secret + error-page / menu action)
-- Desktop-only LAN gateway: vault gateway token, header injection, single device list (icon for gateway access)
-- Unit tests (~93% coverage)
-- Implements hot-reload for developments
-- Add way to choose network interface in case of exotic network
-
-### Fixed
-
-- Call `firmwareService.init()` on startup so Desktop listens for `update.module.firmware` (download / Flash Pico)
-- Firmware download over device HTTPS accepts Cleep self-signed certs (Node axios; Chromium already allowed them)
-- Block Flash Pico when MCU family mismatches (RP2040 vs RP2350); Wi-Fi variant stays a warning (BOOTSEL cannot verify W)
-- Developer sync: exclude `.build` / `.dist` so push `--delete` no longer wipes Pico firmware cmake cache and UF2 on the Pi
-- Flash Pico: when the page is already open, apply `selectedHash` from `update.module.firmware` (no longer keep a stale prior selection)
-- MicroPython flash: bounded serial probe (no hang on native UF2 CDC); if MicroPython is missing, guide BOOTSEL to install the runtime; Cancel button aborts flash waits
-- Flash Pico: “already running” cancels the stuck flash and tells the user to Flash again (with BOOTSEL hint)
-- Flash Pico: expose `cancelFlash` on the renderer electron service (fixes Cancel / quit-block after a stuck flash)
-- MicroPython push: soft-reboot with Ctrl-B/Ctrl-D after file install so ``main.py`` actually starts
-
+- Developer mode: sync local app sources with a device (rsync watch/upload, Preferences selection, remote download)
+- Developer mode: sync Cleep core sources to the device
+- Developer Sync UI: device logs (color, copy, follow), sync messages, layout refresh
+- Windows developer sync via WSL (rsync / sshpass checks)
+- Pico flash wizard (BOOTSEL detect, MCU mismatch warnings, UF2 write)
+- Pico MicroPython-app flash (USB serial push of `files/` via raw REPL)
+- Pico firmware cache + Flash Pico toolbar/page (list, delete, re-offer from `update.module.firmware`)
+- Install Cleep dependencies on the device (then restart Cleep)
+- App publication flow: market confirm when `cleep.apiurl` is set, otherwise Discord interest dialog
+- Help menu: Sponsor Cleep (GitHub Sponsors)
+- QR code to open a device remote URL
+- Tab loading progress; middle-click opens a Desktop page without closing the device tab
 
 ### Changed
 
-- `update.module.firmware` with hashes already cached opens Flash Pico (instead of silent skip) — needed for Developer Flash re-offers
-- Pico firmwares: accept `kind` `uf2` / `micropython` (legacy `native` / `micropython-runtime` / `micropython-app` still accepted); prefer descriptor `version` over `firmware_version`
-- Devices panel: single list sorted by hostname (drop Unconfigured / Configured sections)
-- Progress-stream lib replaced by internal code (outdated since 2017)
-- Update Electron from 36 to 41
-- Replace eslint by oxlint
-- Replace extract-zip by unzipper (outdated since 2020)
-- Replace python cleepbus by pyre-ts
-- Improve sdcard flash (and remove legacy lib)
-- Improve flash card tool
-- Replace ``node-wifi`` with direct OS wifi scan (``nmcli`` / ``netsh``; macOS current SSID via ``networksetup``)
-- Windows wifi scan: UTF-8 via ``chcp 65001`` + FR/EN ``netsh`` field labels
-- macOS wifi scan: try ``airport -s``, fall back to ``system_profiler SPAirPortDataType``; spinner while scanning
-- Host wifi integration tests on CI matrix (soft checks against real OS tools)
-- Drop legacy ``config/notarize.js`` / ``@electron/notarize``; rely on electron-builder built-in notarytool (``APPLE_ID`` / API key env vars) when Developer ID secrets exist
-- Bump Electron 44.7 → 45.2 and refresh npm deps (Sentry 8.3, electron-builder, vitest, axios, …)
+- Cleepbus reliability improvements
 
 ### Fixed
 
-- Developer download: select pulled apps + refresh watcher/UI immediately (no Desktop restart needed for sync)
-- Developer UI: stop status↔getStatus feedback loop that froze Desktop after download refresh hooks
-- Developer Sync: refresh local app list when Preferences selection is saved (no leave/return needed)
-- Developer download: ask Yes/No to enable sync for new apps; skip prompt when already selected (force Pi→local only)
-- Developer download: create local apps as `cleepapp-<module>` (e.g. Pi `christmas` → Desktop `cleepapp-christmas`); reuse an existing valid or legacy bare folder when present
-- Developer rsync: `--no-owner --no-group` so push as root keeps `root:root` on the device (plain `-a` was copying local uid 1000 → `pi`)
-- Wifi install dialog: hide network dropdown when scan is empty; prefill SSID from current association; clearer note for Win11 Location permission / macOS scan limits
-- Wire Sentry for both Electron main and AngularJS renderer (opt-in crash reports)
-- Apply live ``parameters.auth.update``: refresh device lock icon without reconnect; defer login while the device page stays open
-- Device details: Raspberry Pi revision codes + board images (incl. Pi 500+, CM5 16GB, Pi5 1GB)
-- Support page: warmer layout (lead + action cards); Slack → Discord; drop forum duplicate
-- Toolbar headers stay 64px (match devices panel; flex + h1 margins no longer stretch them)
-- Help page: sections + grey note cards (Cleep image on intro); config-note supports cl-img-src
-- Load config/ui component scripts (and support controller) so Desktop pages render after design-system migration
-- Offline devices with auth always show ``cellphone-off`` (auth lock no longer hides the disconnected state)
-- Refresh peer hostname (and related identity fields) on reconnect; apply live ``parameters.hostname.update``
-- Do not prompt vault unlock at startup when caching gateway/refresh secrets from the bus (queue until unlock / user action)
-- Ngrok free interstitial again after gateway headers (single ``onBeforeSendHeaders``: skip + Auth/Target)
-- Device infos menu crashes when peer has no ``extra`` (disable action; guard filter)
+- Developer download: Yes/No to enable sync for new apps; skip prompt when already selected (force Pi->local)
+- Developer download: local folders as `cleepapp-<module>`; select pulled apps + refresh watcher/UI without restart
+- Developer Sync: refresh list after Preferences save; stop status<->getStatus freeze loop
+- Developer rsync: `--no-owner --no-group` so push as root keeps `root:root` on the device
+- Developer sync: exclude `.build` / `.dist` so push `--delete` does not wipe Pico cmake/UF2 caches
+- Flash Pico: MCU family mismatch blocked; cancel / "already running" recovery; `cancelFlash` exposed to renderer
+- MicroPython flash: bounded serial probe; guide BOOTSEL when runtime missing; soft-reboot after file install
+- Firmware download over device HTTPS accepts Cleep self-signed certs; `firmwareService.init()` on startup
+- Device tab errors show in the main tab; selected-page / Angular edge cases
+
+## [1.0.0] - 2026-10-09
+
+### Added
+
+- Internal vault for secrets (SSH, gateway, refresh credentials)
+- Remote devices: public URL open, off-LAN URL refresh, LAN gateway token injection
+- Unit tests (~90%+) and Playwright E2E smoke
+- Dev hot-reload; network interface selection for exotic setups
+
+### Changed
+
+- Rewrite on Electron + TypeScript; replace Python cleepbus with pyre-ts
+- SD card flash via Raspberry Pi Imager (drop legacy flash stack)
+- GitHub Actions CI (drop CircleCI publish path)
+- OS wifi scan (`nmcli` / `netsh` / macOS airport|system_profiler) instead of `node-wifi`
+- Devices panel: single hostname-sorted list
+- Electron 45.x and dependency refresh (oxlint, unzipper, Sentry, electron-builder, ...)
+- macOS notarization via electron-builder notarytool when signing secrets are present
+
+### Fixed
+
+- Auth lock / offline icons, live `parameters.auth.update` / hostname updates
+- Vault: do not prompt unlock at startup for bus-cached gateway secrets
+- Ngrok interstitial with gateway headers; device infos menu when peer has no `extra`
+- UI polish: support/help pages, toolbar height, design-system script loading
+- Wifi install dialog empty-scan / permission hints (Win11 Location, macOS limits)
 
 ## [0.3.0] - 2024-02-28
 
