@@ -22,6 +22,7 @@
 ### Changed
 
 - Cleepbus reliability improvements
+- Bump Electron 45.2.1 -> 45.5.0 and refresh npm deps (Sentry 8.5, vitest 5.1, Playwright, axios, ...)
 
 ### Fixed
 
