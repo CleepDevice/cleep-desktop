@@ -46,7 +46,7 @@ angular
 
     /**
      * Rebuild upload targets from a status snapshot + fresh local app scan.
-     * Prefer passing status from onStatusChanged / pull result — avoid getStatus()
+     * Prefer passing status from onStatusChanged / pull result - avoid getStatus()
      * inside a status listener (getStatus used to re-emit and freeze the UI).
      */
     self.refreshSyncTargets = function(statusHint) {
@@ -499,7 +499,7 @@ angular
             // Angular calls listeners with a Scope event, and contextBridge
             // throws "An object could not be cloned" when that event crosses.
             unsubStatus = electron.developer.onStatusChanged(function(_event, status) {
-                // Use the event payload — do not call getStatus() here (feedback loop).
+                // Use the event payload - do not call getStatus() here (feedback loop).
                 self.refreshSyncTargets(status || {});
             });
         }

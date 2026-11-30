@@ -66,10 +66,10 @@ function(electron, logger, modalService, devicesService, toast, ipcLifecycle, $r
         electron.firmware.unknown(hashes)
             .then(function(unknown) {
                 if (!unknown || !unknown.length) {
-                    // Dev Flash / re-offer: hash already local — go straight to Flash Pico.
+                    // Dev Flash / re-offer: hash already local - go straight to Flash Pico.
                     logger.debug('All firmwares already cached, open Flash Pico', { hashes: hashes });
                     return self.refreshList().then(function() {
-                        toast.info('Firmware already cached — opening Flash Pico');
+                        toast.info('Firmware already cached - opening Flash Pico');
                         $rootScope.$broadcast('open-page', {
                             page: 'flashPico',
                             selectedHash: hashes[0] || null,

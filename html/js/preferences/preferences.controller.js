@@ -334,7 +334,7 @@ function($scope, $rootScope, $filter, debounce, toast, settingsService, electron
     var unsubDeveloperStatus = null;
     if (electron.developer && electron.developer.onStatusChanged) {
         // Keep the Preferences app checklist in sync after Download (main updates selection).
-        // Pass the event status — never call getStatus() from this listener.
+        // Pass the event status - never call getStatus() from this listener.
         unsubDeveloperStatus = electron.developer.onStatusChanged(function(_event, status) {
             if (self.selectedTabId === 'developer' || (self.settings.cleep && self.settings.cleep.developer)) {
                 self.refreshDeveloperApps(status || {});

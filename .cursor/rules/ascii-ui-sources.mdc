@@ -1,0 +1,30 @@
+---
+description: Keep html/ UI sources ASCII-only (no typographic punctuation)
+globs: html/**/*.{js,html,css}
+alwaysApply: false
+---
+
+# ASCII-only UI sources
+
+`tests/ui/ascii-ui.test.ts` fails CI if `html/` (except `libs/`, `fonts/`, `images/`) contains typographic Unicode. Never introduce these characters in `.js`, `.html`, or `.css` under `html/`.
+
+## Forbidden (use ASCII instead)
+
+| Forbidden | Use instead |
+|-----------|-------------|
+| `—` `–` `−` (em/en/minus) | `-` |
+| `…` | `...` |
+| `‘` `’` `“` `”` | `'` or `"` |
+| NBSP (`U+00A0`) | normal space |
+
+```javascript
+// BAD
+// Prefer status payload — avoid getStatus()
+toast.info('Cached — opening Flash');
+
+// GOOD
+// Prefer status payload - avoid getStatus()
+toast.info('Cached - opening Flash');
+```
+
+Applies to comments, strings, and HTML copy. Third-party trees under `html/libs`, `html/fonts`, and `html/images` are exempt.

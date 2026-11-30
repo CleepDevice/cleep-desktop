@@ -49,7 +49,7 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
             && self.permissionOk
             && !self.flashing
             && self.selectedPico.accessible !== false
-            // MCU family mismatch (RP2040 vs RP2350) — do not allow a dead flash.
+            // MCU family mismatch (RP2040 vs RP2350) - do not allow a dead flash.
             && !(self.mismatchErrors && self.mismatchErrors.length)
         );
     };
@@ -265,7 +265,7 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
                     self.resultType = 'error';
                     self.resultMessage =
                         'A previous flash is still running in the background. '
-                        + 'It was cancelled for you — click Flash again. '
+                        + 'It was cancelled for you - click Flash again. '
                         + 'When asked, put the Pico in BOOTSEL (hold the button, plug USB, release).';
                     self.progressLabel = self.resultMessage;
                     self.percent = 0;
@@ -273,7 +273,7 @@ function($scope, $stateParams, firmwareService, toast, modalService, electron, l
                     // Always clear main-process flash lock + quit block before asking to retry.
                     return electron.firmware.cancelFlash()
                         .then(function() {
-                            toast.warning('Previous flash cancelled — click Flash again');
+                            toast.warning('Previous flash cancelled - click Flash again');
                         })
                         .catch(function(cancelError) {
                             logger.warn('Cancel stuck flash failed', cancelError);
