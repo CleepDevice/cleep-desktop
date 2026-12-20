@@ -200,9 +200,10 @@ md-toast.info .md-toast-content {
   min-height: 0px !important;
 }
 
-/* white circular progress */
-.progress-circular-white svg path {
-  stroke: white;
+/* white circular progress (toolbar + loading toasts) */
+.progress-circular-white svg path,
+md-toast .progress-circular-white svg path {
+  stroke: #fff !important;
 }
 
 /* white icon */

@@ -31,7 +31,7 @@ angular
 
     self.loading = function(message, class_) {
         $mdToast.show({
-            template: '<md-toast><span class="md-toast-text">'+message+'</span><md-progress-circular md-mode="indeterminate" md-diameter="30" class="md-accent"></md-progress-circular></md-toast>',
+            template: '<md-toast><span class="md-toast-text">'+message+'</span><md-progress-circular md-mode="indeterminate" md-diameter="30" class="progress-circular-white"></md-progress-circular></md-toast>',
             position: 'bottom center',
             toastClass: class_ || 'info',
             hideDelay: 0
