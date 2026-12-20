@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -38,8 +39,51 @@ jobs:
             echo "Merge into master before tagging a release."
             exit 1
           fi
-          echo "Tag ${TAG} is on master — will publish."
+          VERSION="${TAG#v}"
+          echo "Tag ${TAG} is on master - will publish."
           echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+
+      # Best-effort: missing/mismatched changelog must not block packaging.
+      # Errors go to the job log (console.error); fix the empty GitHub body manually if needed.
+      - name: Create or update GitHub prerelease with changelog
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          TAG="${{ steps.meta.outputs.tag }}"
+          VERSION="${{ steps.meta.outputs.version }}"
+          NOTES_ARGS=(--notes "")
+
+          PKG_VERSION="$(node -p "require('./package.json').version" 2>/dev/null || true)"
+          if [[ -n "${PKG_VERSION}" && "${PKG_VERSION}" != "${VERSION}" ]]; then
+            echo "::warning::package.json version (${PKG_VERSION}) does not match tag version (${VERSION})"
+          fi
+
+          if node scripts/extract-changelog-section.mjs "${VERSION}" release-notes.md; then
+            echo "----- release notes preview -----"
+            cat release-notes.md
+            NOTES_ARGS=(--notes-file release-notes.md)
+          else
+            echo "::warning::Changelog extract failed; creating/updating release with empty notes"
+          fi
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            # Do not force --prerelease on edit: keep a release you already promoted.
+            if ! gh release edit "${TAG}" \
+              "${NOTES_ARGS[@]}" \
+              --title "${VERSION}"; then
+              echo "::warning::gh release edit failed; packaging will continue"
+            fi
+          else
+            if ! gh release create "${TAG}" \
+              --prerelease \
+              "${NOTES_ARGS[@]}" \
+              --title "${VERSION}" \
+              --target "${GITHUB_SHA}"; then
+              echo "::warning::gh release create failed; electron-builder will create the release"
+            fi
+          fi
 
   publish:
     name: Publish (${{ matrix.os }})
