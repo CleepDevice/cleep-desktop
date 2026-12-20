@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Bump Electron 45.5.0 -> 45.8.2 and refresh npm deps (Playwright, TypeScript, axios, oxlint, ...)
+
 ### Fixed
 
 - Loading toasts: white spinner (was theme accent / red)
