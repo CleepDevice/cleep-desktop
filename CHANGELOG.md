@@ -1,6 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [1.2.0] - 2026-12-20
+
+### Added
+
+- Market publish: download the package from the device and upload it to the Cleep website
 
 ### Changed
 
