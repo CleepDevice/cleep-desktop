@@ -309,6 +309,12 @@ export const INVOKE_REQUEST_SCHEMAS: InvokeSchemaMap = {
     password: z.string().min(1),
   }),
   'website-auth-logout': null,
+  'website-publish-app': z.object({
+    deviceUuid: nonEmptyString,
+    module: nonEmptyString,
+    version: z.string().optional(),
+    channel: z.enum(['release', 'release-candidate']).optional(),
+  }),
 };
 
 export const SEND_PAYLOAD_SCHEMAS: SendSchemaMap = {

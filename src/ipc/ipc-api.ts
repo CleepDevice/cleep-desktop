@@ -232,8 +232,16 @@ export function createCleepApi(ipc: IpcPrimitives) {
         ipc.invoke('website-auth-login', { email, password }),
       logout: () => ipc.invoke('website-auth-logout'),
       getApiUrl: () => ipc.invoke('website-auth-get-api-url'),
+      publishApp: (request: {
+        deviceUuid: string;
+        module: string;
+        version?: string;
+        channel?: 'release' | 'release-candidate';
+      }) => ipc.invoke('website-publish-app', request),
       onChanged: (listener: IpcListener<'website-auth-changed'>) =>
         ipc.on('website-auth-changed', listener),
+      onPublishProgress: (listener: IpcListener<'website-publish-progress'>) =>
+        ipc.on('website-publish-progress', listener),
     },
 
     webview: {

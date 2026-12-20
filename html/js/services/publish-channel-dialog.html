@@ -1,0 +1,55 @@
+<md-dialog class="publish-channel-dialog" flex="45" aria-label="Publish to Cleep market">
+    <md-toolbar>
+        <div class="md-toolbar-tools">
+            <h2>Publish to Cleep market</h2>
+        </div>
+    </md-toolbar>
+
+    <md-dialog-content class="publish-channel-content" style="padding: 16px 24px;">
+        <p>
+            Publish <strong>{{ ctl.moduleName }}{{ ctl.versionBit }}</strong>.
+            The package will be downloaded from the device and uploaded to your website account.
+        </p>
+
+        <p style="margin-top: 12px; margin-bottom: 8px;">
+            Choose the Cleep channel to validate against:
+        </p>
+
+        <md-radio-group ng-model="ctl.channel" class="publish-channel-group">
+            <md-radio-button
+                ng-value="'release'"
+                class="md-primary"
+                aria-label="Cleep release"
+            >
+                <strong>Cleep release</strong>
+                <div style="opacity: 0.75; font-size: 12px;">
+                    Publish against the current stable Cleep release (market publish).
+                </div>
+            </md-radio-button>
+
+            <md-radio-button
+                ng-value="'release-candidate'"
+                class="md-primary"
+                ng-disabled="true"
+                aria-label="Cleep release-candidate (coming soon)"
+            >
+                <strong>Cleep release-candidate</strong>
+                <span class="publish-channel-soon"> - coming soon</span>
+                <div style="opacity: 0.75; font-size: 12px;">
+                    Run app-compat against the Cleep release-candidate before a full market publish.
+                </div>
+            </md-radio-button>
+        </md-radio-group>
+    </md-dialog-content>
+
+    <md-dialog-actions layout="row" layout-align="end center">
+        <md-button ng-click="ctl.cancel()">Cancel</md-button>
+        <md-button
+            class="md-raised md-primary"
+            ng-click="ctl.confirm()"
+            ng-disabled="!ctl.canConfirm()"
+        >
+            Publish
+        </md-button>
+    </md-dialog-actions>
+</md-dialog>

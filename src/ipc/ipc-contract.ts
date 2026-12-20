@@ -34,6 +34,11 @@ import type { DeveloperAppEntry } from '../developer-apps';
 import type { DeveloperDeviceLogTail } from '../developer-sync';
 import type { VaultEnableResult, VaultStatus } from '../app-vault.types';
 import type { WebsiteAuthSession, WebsiteLoginCredentials } from '../app-website-auth';
+import type {
+  WebsitePublishProgress,
+  WebsitePublishRequest,
+  WebsitePublishResult,
+} from '../app-website-publish';
 import type { CleebusMessageResponse, CleepbusPeerInfos } from '../cleepbus/cleepbus.types';
 import type { Drive } from '../flash-tool/flashtool.interface';
 import type { RaspiosLatestRelease } from '../iso/raspios';
@@ -271,6 +276,10 @@ export type InvokeContract = {
   };
   'website-auth-logout': { request: void; response: IpcResult<WebsiteAuthSession> };
   'website-auth-get-api-url': { request: void; response: IpcResult<string> };
+  'website-publish-app': {
+    request: WebsitePublishRequest;
+    response: IpcResult<WebsitePublishResult>;
+  };
 };
 
 /** send(channel, payload?) — fire-and-forget renderer → main */
@@ -317,6 +326,7 @@ export type ReceiveContract = {
   'developer-sync-log': { args: [DeveloperSyncLogEntry] };
   'developer-pip-install-log': { args: [{ chunk: string }] };
   'website-auth-changed': { args: [WebsiteAuthSession] };
+  'website-publish-progress': { args: [WebsitePublishProgress] };
   'webview-http-error': {
     args: [webContentsId: number, details: { url: string; statusCode: number }];
   };

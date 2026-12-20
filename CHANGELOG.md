@@ -5,6 +5,7 @@
 ### Fixed
 
 - Loading toasts: white spinner (was theme accent / red)
+- Market publish: show each progress stage toast once (no repeated “Downloading package…”)
 
 ## [1.1.0] - 2026-11-30
 

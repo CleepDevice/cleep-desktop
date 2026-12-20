@@ -73,6 +73,7 @@ export const INVOKE_CHANNELS = [
   'website-auth-load-credentials',
   'website-auth-login',
   'website-auth-logout',
+  'website-publish-app',
 ] as const satisfies readonly InvokeChannel[];
 
 export const SEND_CHANNELS = [
@@ -114,6 +115,7 @@ export const RECEIVE_CHANNELS = [
   'developer-sync-log',
   'developer-pip-install-log',
   'website-auth-changed',
+  'website-publish-progress',
   'webview-http-error',
   'webview-new-window',
 ] as const satisfies readonly ReceiveChannel[];

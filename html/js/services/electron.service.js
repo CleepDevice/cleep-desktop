@@ -336,6 +336,8 @@ angular
         login: bindInvoke(api.website && api.website.login),
         logout: bindInvoke(api.website && api.website.logout),
         getApiUrl: bindInvoke(api.website && api.website.getApiUrl),
+        publishApp: bindInvoke(api.website && api.website.publishApp),
         onChanged: bindOn(api.website && api.website.onChanged),
+        onPublishProgress: bindOn(api.website && api.website.onPublishProgress),
     };
 }]);

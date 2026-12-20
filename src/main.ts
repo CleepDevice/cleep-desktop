@@ -9,6 +9,7 @@ import { appLogger } from './app-logger';
 import { preferLinuxLibsecretPasswordStore } from './os-password-store';
 import { appUpdater } from './app-updater';
 import { appFileDownload } from './app-file-download';
+import { appWebsitePublish } from './app-website-publish';
 import { appFirmware } from './app-firmware';
 import { appIso } from './app-iso';
 import { appDevices } from './app-devices';
@@ -154,6 +155,7 @@ app.on('ready', async function () {
     appVault.setWindow(mainWindow);
     appDeveloper.setWindow(mainWindow);
     appWebsiteAuth.configure(mainWindow);
+    appWebsitePublish.configure(mainWindow);
     appUpdater.configure(mainWindow);
     appFileDownload.configure(mainWindow);
     appFirmware.configure(mainWindow);
